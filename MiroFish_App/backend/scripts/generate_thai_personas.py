@@ -36,10 +36,10 @@ def load_env():
 def generate_personas_sync(sample_size=30, max_personas=5):
     load_env()
     client = OpenAI(
-        api_key=os.environ.get("OPENAI_API_KEY", "dummy"),
-        base_url=os.environ.get("LLM_BASE_URL")
+        api_key=os.environ.get("OPENROUTER_API_KEY") or os.environ.get("LLM_API_KEY") or os.environ.get("OPENAI_API_KEY", "dummy"),
+        base_url=os.environ.get("LLM_BASE_URL", "https://openrouter.ai/api/v1")
     )
-    model = os.environ.get("LLM_MODEL_NAME", "gpt-4o")
+    model = os.environ.get("LLM_MODEL_NAME", "deepseek/deepseek-v4-flash-0731")
     
     workspace_dir = os.path.dirname(_backend_dir)
     data_path = os.path.join(workspace_dir, "1_data-prep", "data", "ensemble_ground_truth.jsonl")

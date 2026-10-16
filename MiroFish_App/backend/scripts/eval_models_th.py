@@ -197,7 +197,7 @@ def main():
     args = ap.parse_args()
 
     load_env()
-    api_key = os.environ.get("LLM_API_KEY") or os.environ.get("OPENAI_API_KEY")
+    api_key = os.environ.get("OPENROUTER_API_KEY") or os.environ.get("LLM_API_KEY") or os.environ.get("OPENAI_API_KEY")
     base_url = os.environ.get("LLM_BASE_URL", "https://openrouter.ai/api/v1")
     if not api_key or "your_" in api_key:
         sys.exit("ไม่พบ API key ที่ใช้ได้ใน .env (ต้องมี LLM_API_KEY หรือ OPENAI_API_KEY)")

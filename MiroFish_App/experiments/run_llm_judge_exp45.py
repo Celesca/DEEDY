@@ -779,7 +779,7 @@ def main() -> int:
     key = api_key()
     if not is_real_key(key):
         raise RuntimeError("A real OPENROUTER_API_KEY is required")
-    base_url = os.environ.get("OPENAI_BASE_URL", "https://openrouter.ai/api/v1")
+    base_url = os.environ.get("LLM_BASE_URL") or os.environ.get("OPENAI_BASE_URL", "https://openrouter.ai/api/v1")
     validate_key(base_url, key)
     calls_path = args.output / "llm_judge_exp45_calls.jsonl"
     records = load_resume(calls_path)
