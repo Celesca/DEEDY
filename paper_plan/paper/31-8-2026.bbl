@@ -40,23 +40,17 @@ J.~S. Park, J.~C. O'Brien, C.~J. Cai, M.~R. Morris, P.~Liang, and M.~S.
 \BIBentrySTDinterwordspacing
 
 \bibitem{yang2024oasis}
-\BIBentryALTinterwordspacing
 Z.~Yang, Z.~Zhang, Z.~Zheng, Y.~Jiang, Z.~Gan, Z.~Wang, Z.~Ling, J.~Chen,
   M.~Ma, B.~Dong, P.~Gupta, S.~Hu, Z.~Yin, G.~Li, X.~Jia, L.~Wang, B.~Ghanem,
   H.~Lu, C.~Lu, W.~Ouyang, Y.~Qiao, P.~Torr, and J.~Shao, ``{OASIS}: Open agent
   social interaction simulations with one million agents,'' in \emph{Advances
-  in Neural Information Processing Systems}, 2024. [Online]. Available:
-  \url{https://arxiv.org/abs/2411.11581}
-\BIBentrySTDinterwordspacing
+  in Neural Information Processing Systems}, 2024.
 
 \bibitem{arreerard2022survey}
-\BIBentryALTinterwordspacing
 R.~Arreerard, S.~Mander, and S.~Piao, ``Survey on {T}hai {NLP} language
   resources and tools,'' in \emph{Proceedings of the Thirteenth Language
   Resources and Evaluation Conference}.\hskip 1em plus 0.5em minus 0.4em\relax
-  European Language Resources Association, 2022, pp. 6495--6505. [Online].
-  Available: \url{https://aclanthology.org/2022.lrec-1.697/}
-\BIBentrySTDinterwordspacing
+  European Language Resources Association, 2022, pp. 6495--6505.
 
 \bibitem{lowphansirikul2021wangchanberta}
 L.~Lowphansirikul, C.~Polpanumas, A.~Rutherford, and S.~Nutanong,
@@ -70,13 +64,10 @@ K.~Pipatanakul, P.~Manakul, N.~Nitarach, W.~Sirichotedumrong, S.~Nonesung,
   family of open text and multimodal thai large language models,'' 2024.
 
 \bibitem{kim2025thaicli}
-\BIBentryALTinterwordspacing
 D.~Kim, S.~Lee, Y.~Kim, A.~Rutherford, and C.~Park, ``Representing the
   under-represented: Cultural and core capability benchmarks for developing
   thai large language models,'' in \emph{Proceedings of the 31st International
-  Conference on Computational Linguistics}, 2025, pp. 4114--4129. [Online].
-  Available: \url{https://aclanthology.org/2025.coling-main.278/}
-\BIBentrySTDinterwordspacing
+  Conference on Computational Linguistics}, 2025, pp. 4114--4129.
 
 \bibitem{argyle2023out}
 L.~P. Argyle, E.~C. Busby, N.~Fulda, J.~R. Gubler, C.~Rytting, and D.~Wingate,
@@ -84,14 +75,11 @@ L.~P. Argyle, E.~C. Busby, N.~Fulda, J.~R. Gubler, C.~Rytting, and D.~Wingate,
   \emph{Political Analysis}, vol.~31, no.~3, pp. 337--351, 2023.
 
 \bibitem{schwager2026conditioned}
-\BIBentryALTinterwordspacing
 N.~Schwager, S.~M{\"u}nker, A.~Plum, and A.~Rettinger, ``Towards simulating
   social media users with {LLM}s: Evaluating the operational validity of
   conditioned comment prediction,'' in \emph{Proceedings of the 15th Workshop
   on Computational Approaches to Subjectivity, Sentiment and Social Media
-  Analysis}, 2026, pp. 208--221. [Online]. Available:
-  \url{https://aclanthology.org/2026.wassa-1.16/}
-\BIBentrySTDinterwordspacing
+  Analysis}, 2026, pp. 208--221.
 
 \bibitem{gao2023s3}
 C.~Gao, X.~Lan, Z.~Lu, J.~Mao, J.~Piao, H.~Wang, D.~Jin, and Y.~Li, ``{$S^3$:
@@ -104,21 +92,15 @@ L.~Cross, N.~Haber, and D.~L.~K. Yamins, ``Validating generative agent-based
   2025.
 
 \bibitem{hazarika2018cascade}
-\BIBentryALTinterwordspacing
 D.~Hazarika, S.~Poria, S.~Gorantla, E.~Cambria, R.~Zimmermann, and R.~Mihalcea,
   ``{CASCADE}: Contextual sarcasm detection in online discussion forums,'' in
   \emph{Proceedings of the 27th International Conference on Computational
-  Linguistics}, 2018, pp. 1837--1848. [Online]. Available:
-  \url{https://aclanthology.org/C18-1156/}
-\BIBentrySTDinterwordspacing
+  Linguistics}, 2018, pp. 1837--1848.
 
 \bibitem{zhang2020bertscore}
-\BIBentryALTinterwordspacing
 T.~Zhang, V.~Kishore, F.~Wu, K.~Q. Weinberger, and Y.~Artzi, ``{BERTScore}:
   Evaluating text generation with {BERT},'' in \emph{International Conference
-  on Learning Representations}, 2020. [Online]. Available:
-  \url{https://openreview.net/forum?id=SkeHuCVFDr}
-\BIBentrySTDinterwordspacing
+  on Learning Representations}, 2020.
 
 \bibitem{shi2024judging}
 L.~Shi, C.~Ma, W.~Liang, W.~Ma, and S.~Vosoughi, ``Judging the judges: A

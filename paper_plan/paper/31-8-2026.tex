@@ -350,9 +350,17 @@ principal numeric results.
 Table~\ref{tab:campaign-packets} makes the Experiment~4--5 inputs and scoring
 boundary explicit. Agents received the scenario facts and stated
 uncertainties, but not the authentic sentiment proportions in the final
-column. Those proportions were computed from real comments and loaded only
-after generation as a weak aggregate reference rather than a human gold
-standard.
+column. Those proportions were estimated by an LLM ensemble from a sample
+of the real comments (see below) and loaded only after
+generation as a weak aggregate reference rather than a human gold standard.
+An LLM ensemble labeled the first 80 comments per campaign and the counts
+were rescaled; generated reactions carry their generator's own label. Scored
+experiments call the generators directly with a fixed scenario packet and
+persona panel (temperature 0.8, reasoning disabled), not the full
+GraphRAG/OASIS runtime; the public tier is exercised only in the
+non-generative sweep and the Experiment~3 baseline. The grounded,
+Thai-context, and per-generator arms of Experiments~1--3 are the same calls.
+Settings, prompts, and scripts are in the supplementary material.
 
 \begin{table*}[t]
 \caption{Frozen Experiment~4--5 campaign scenarios and authentic scoring-only
@@ -530,34 +538,38 @@ full network trajectory.
 
 \begin{table*}[!t]
 \caption{Paired sentiment-JSD contrasts across Experiments~1--3 and 5.
-Intervals are empirical 2.5--97.5 percentiles over matched campaign--seed
-units. Lower JSD is better.}
+Unit spread is the empirical 2.5--97.5 percentile range of matched
+campaign--seed differences and describes run-to-run variation, not uncertainty
+in the mean. The 95\% CI of the mean is a two-stage cluster bootstrap
+(10,000 resamples of campaigns, then of seeds within campaigns). Lower JSD is
+better.}
 \label{tab:paired-contrasts}
 \centering
 \footnotesize
-\begin{tabular}{@{}lllrr@{}}
+\begin{tabular}{@{}lllrrr@{}}
 \toprule
-Experiment & Generator/comparison & Contrast (first minus second) & Mean & 95\% interval \\
+Experiment & Generator/comparison & Contrast (first minus second) & Mean & Unit spread & 95\% CI of mean \\
 \midrule
-Exp. 1 & DeepSeek & Grounded $-$ ungrounded & $-0.0063$ & [$-0.1483$, 0.1756] \\
-Exp. 1 & Qwen & Grounded $-$ ungrounded & 0.0471 & [$-0.3313$, 0.3484] \\
-Exp. 2 & DeepSeek & Thai-context $-$ translated & $-0.0032$ & [$-0.1444$, 0.1344] \\
-Exp. 2 & Qwen & Thai-context $-$ translated & 0.0337 & [$-0.1988$, 0.3302] \\
-Exp. 3 & Cross-model & DeepSeek $-$ Qwen & $-0.0287$ & [$-0.3592$, 0.2179] \\
-Exp. 3 & Cross-tier & DeepSeek $-$ stochastic ABM & $-0.0207$ & [$-0.2341$, 0.1955] \\
-Exp. 3 & Cross-tier & Qwen $-$ stochastic ABM & 0.0081 & [$-0.3765$, 0.4340] \\
-Exp. 5 & Pooled generators & Clarity $-$ baseline & $-0.0030$ & [$-0.1888$, 0.1261] \\
+Exp. 1 & DeepSeek & Grounded $-$ ungrounded & $-0.0063$ & [$-0.148$, 0.176] & [$-0.0325$, 0.0239] \\
+Exp. 1 & Qwen & Grounded $-$ ungrounded & 0.0471 & [$-0.331$, 0.348] & [$-0.0184$, 0.1192] \\
+Exp. 2 & DeepSeek & Thai-context $-$ translated & $-0.0032$ & [$-0.144$, 0.134] & [$-0.0310$, 0.0234] \\
+Exp. 2 & Qwen & Thai-context $-$ translated & 0.0337 & [$-0.199$, 0.330] & [$-0.0445$, 0.1201] \\
+Exp. 3 & Cross-model & DeepSeek $-$ Qwen & $-0.0287$ & [$-0.359$, 0.218] & [$-0.1335$, 0.0687] \\
+Exp. 3 & Cross-tier & DeepSeek $-$ stochastic ABM & $-0.0207$ & [$-0.234$, 0.195] & [$-0.0631$, 0.0279] \\
+Exp. 3 & Cross-tier & Qwen $-$ stochastic ABM & 0.0081 & [$-0.377$, 0.434] & [$-0.0876$, 0.1145] \\
+Exp. 5 & Pooled generators & Clarity $-$ baseline & $-0.0030$ & [$-0.189$, 0.126] & [$-0.0195$, 0.0119] \\
 \bottomrule
 \end{tabular}
 \end{table*}
 
-Table~\ref{tab:paired-contrasts} reports the paired uncertainty estimates that
-support these restrained conclusions. Differences are computed within matched
-campaign--seed units, so negative values favor the first-listed condition when
-lower JSD is better. Every interval crosses zero; small differences in sample
-means should therefore not be promoted to treatment or model effects.
+Table~\ref{tab:paired-contrasts} separates run-to-run variation (unit
+spread, often beyond $\pm0.15$ JSD) from uncertainty in the mean effect.
+Every CI of the mean crosses zero, so these contrasts are underpowered
+rather than shown to be null: with five campaigns, effects below about
+0.02--0.10 JSD cannot be resolved.
 
 \subsection{Blinded LLM-as-a-Judge Evaluation}
+\label{sec:judge}
 
 \begin{table*}[!t]
 \caption{Blinded judge results over 741 real--synthetic pairs. Score gaps are
@@ -579,21 +591,28 @@ Unsupported-claim risk & 1.83 & 1.87 & 0.04 [$-0.06$, 0.14] \\
 \end{tabular}
 \end{table*}
 
-Each eligible synthetic reaction was paired with a distinct authentic comment
-from the same campaign. Direct identifiers and contact patterns were removed;
-the judge received only the campaign facts and two unlabeled texts. Each of
-the 741 pairs was evaluated twice with A/B order reversed, producing 1,482
-valid judgments. GLM-5.3-Flash scored Thai naturalness, campaign relevance,
-social-media plausibility, pragmatic/cultural fit, contextual specificity, and
-unsupported-claim risk on five-point scales. It also predicted sentiment and
-selected which text appeared more authentic. Pair reversal was used because
-LLM judges may exhibit presentation and position biases
-~\cite{shi2024judging}. Aggregate sentiment references were hidden until all
-judgments were complete.
+Of the 800 Experiment~4--5 calls, 741 produced at least one visible reaction;
+one reaction per call was chosen by a deterministic hash of the call key,
+independent of content. Each was paired with a distinct authentic comment
+drawn from a seeded shuffle of the same campaign's held-out comments.
+Matching is at campaign level only, not by post, platform, sentiment, or
+action. Identifiers were masked, and the judge saw only the campaign facts and
+two unlabeled texts. GLM-5.3-Flash (temperature 0, fixed seed) evaluated each
+pair twice with A/B order reversed (1,482 judgments), scoring Thai
+naturalness, campaign relevance, social-media plausibility, pragmatic/cultural
+fit, contextual specificity, and unsupported-claim risk on five-point scales,
+labeling sentiment, and choosing the more likely authentic text. The pair is
+the unit of analysis: its realism score is
+$r=(n_\mathrm{syn}+0.5\,n_\mathrm{tie})/2$ over both orientations, so an
+order-dependent pair contributes 0.5 rather than being discarded, and
+dimension scores are averaged over orientations. Reversal addresses position
+bias in LLM judges~\cite{shi2024judging}. Intervals are percentile bootstraps
+over pairs (2,000 resamples); resampling campaign--seed clusters ($n=50$) or
+whole campaigns ($n=5$) leaves every conclusion below unchanged.
 
 The authentic comment was preferred in 59.3\% of judgments, the synthetic
-reaction in 40.6\%, and a tie in 0.1\%. Treating a tie as half a win gives a
-synthetic-realism score of 0.406 (bootstrap 95\% CI 0.374--0.438), below the
+reaction in 40.6\%, and a tie in 0.1\%. The mean synthetic-realism score is
+0.406 (95\% CI 0.374--0.438; 0.320--0.473 with campaign clusters), below the
 0.5 indifference point. Reversed-order preference agreed for 83.5\% of pairs,
 while candidate A was selected in 55.9\% of non-ties, confirming measurable
 position sensitivity.
@@ -607,9 +626,8 @@ distribution diverged less from the aggregate reference for authentic comments
 under-production of negative response.
 
 \begin{table*}[t]
-\caption{Blinded judge results by experiment and generator. Realism equals
-synthetic preference plus half the tie share. Score gaps are synthetic minus
-real; positive values favor the synthetic text.}
+\caption{Blinded judge results by experiment and generator. Realism is
+synthetic preference plus half the tie share; gaps are synthetic minus real.}
 \label{tab:judge-generator}
 \centering
 \footnotesize
@@ -631,26 +649,19 @@ indifference point than Qwen in both experiments, but this is a comparison
 under one judge rather than evidence of general model superiority. The unequal
 sample counts also matter: all-silence calls have no synthetic text to pair and
 are therefore excluded from the realism comparison while remaining in action-
-rate analysis. KFC was the only campaign with a synthetic-realism score
-slightly above 0.5, whereas Top Charoen had the largest authenticity gap.
-Campaign slices are diagnostic because sample eligibility and judge priors may
-differ.
+rate analysis.
 
 \subsection{Campaign-Level Results}
 
 Table~\ref{tab:campaign-results} reports all five campaign slices. No
 campaign's realism interval lay wholly above the 0.5 indifference point. KFC
 was closest to indifference, while Top Charoen was most readily distinguished
-from authentic discussion. Sentiment correspondence did
-not always move with authenticity: Top Charoen's synthetic sentiment
-distribution was close to the aggregate reference even though its generated
-comments were rarely preferred as real. Distribution matching and
-comment-level realism therefore measure different properties and should be
-reported together.
+from authentic discussion. Top Charoen's synthetic sentiment distribution was nonetheless close to the
+reference, so distribution matching and comment-level realism measure
+different properties and should be reported together.
 
 \begin{table}[t]
-\caption{Campaign-level judge results. Realism equals synthetic preference plus
-half the tie share. JSD is shown as authentic/synthetic; lower is better.}
+\caption{Campaign-level judge results. JSD is authentic/synthetic.}
 \label{tab:campaign-results}
 \centering
 \scriptsize
@@ -679,11 +690,8 @@ evaluates reactions to hypothetical framing, not a causal effect on consumers.
 The simulations are consequently most useful for scenario exploration and
 failure discovery.
 
-The hybrid architecture also clarifies the coverage of the present results.
-The generative Experiment~4--5 panels exercise the cognitive, KOL-like decision
-path, while the non-generative mechanism sweep exercises the scaled public
-tier; they are not yet one end-to-end mixed-population trajectory. The IO tier
-remained disabled during real--synthetic correspondence because injected
+The KOL-tier panels and the public-tier sweep are not yet one end-to-end
+mixed-population trajectory. The IO tier remained disabled during real--synthetic correspondence because injected
 coordination would change the estimand and contaminate comparison with organic
 comments. A proper IO experiment must pre-register injection share, timing,
 polarity, and amplification; preserve labels on every injected trace; and
