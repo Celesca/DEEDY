@@ -1,0 +1,126 @@
+{
+  "schema_version": "1.0",
+  "generated_at_utc": "2026-10-18T09:37:26.325181+00:00",
+  "runner": {
+    "path": "experiments/run_paper_pilot.py",
+    "sha256": "4e2d633ae24a20d71066cd4c576b6078b849344acd9abcc099ffe031ad61d464"
+  },
+  "python": "3.12.10 (tags/v3.12.10:0cc8128, Apr  8 2025, 12:21:36) [MSC v.1943 64 bit (AMD64)]",
+  "platform": "Windows-11-10.0.26300-SP0",
+  "inputs": {
+    "campaign_summary": {
+      "path": "..\\1_data-prep\\apify\\data\\campaign_sentiment_summary_full.csv",
+      "sha256": "325c1895b497fab9399ec4e80031153d13038dd2791043fa60095620df8a380c"
+    },
+    "social_threads": {
+      "path": "..\\1_data-prep\\apify\\data\\social_comments_crawled.jsonl",
+      "sha256": "9e839a03b01a55d9d0eebab01e6796e602a167f132d384bc40f92db61fc3bbce"
+    }
+  },
+  "parameters": {
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "rounds": 12,
+    "populations": [
+      200,
+      500,
+      1000
+    ],
+    "feeds": [
+      "chronological",
+      "popularity",
+      "interest"
+    ],
+    "networks": [
+      "post_affiliation_proxy",
+      "matched_random"
+    ],
+    "mean_degree": 6,
+    "counterfactual": {
+      "population": 500,
+      "feed": "interest",
+      "network": "post_affiliation_proxy",
+      "positive_clarity_frame_signal": 0.8
+    }
+  },
+  "coverage": {
+    "exp1_grounding": "not_run_missing_independent_seed_packets_and_llm_credentials",
+    "exp2_thai_adaptation": "not_run_missing_model_conditions_and_native_thai_ratings",
+    "exp3_core_model": "non_generative_abm_component_only",
+    "exp4_social_mechanism": "completed_as_proxy_sensitivity_sweep",
+    "exp5_application": "automated_counterfactual_and_traceability_smoke_only"
+  },
+  "data_findings": {
+    "campaigns": 5,
+    "comments": 4985,
+    "reply_links": 0,
+    "network_substitution": "post_affiliation_proxy_for_unavailable_observed_reply_graph"
+  },
+  "interpretation_limits": [
+    "The calibration sentiment distribution comes from all collected comments; JSD measures simulation drift, not held-out accuracy.",
+    "The source export contains no parent reply links, so no observed cascade or reply-network correspondence is reported.",
+    "No LLM calls, Thai human ratings, or analyst study were performed.",
+    "The message-frame comparison is conditional inside this ABM and is not a causal estimate for Thai consumers.",
+    "No comment text, author identifiers, or post URLs are written to result artifacts."
+  ],
+  "row_counts": {
+    "exp4_runs": 900,
+    "exp5_runs": 100,
+    "exp5_pairs": 50
+  },
+  "smoke_test": {
+    "api": {
+      "url": null,
+      "status": "not_requested"
+    },
+    "frontend": {
+      "url": null,
+      "status": "not_requested"
+    }
+  },
+  "artifacts": {
+    "dataset_audit.csv": {
+      "sha256": "5786feba51d907f57e28aeba00fb18bcc8320e35fcb97ce7b80a7c7c9db45a56"
+    },
+    "exp4_runs.jsonl": {
+      "sha256": "29a53a9d48f13379df434202aacf0a89bce36f9d3de21a4073960d185ebba261"
+    },
+    "exp4_campaign_summary.csv": {
+      "sha256": "aa423a79941cdcbf81a1552ebc48e58dfffbd31a18bd0b0c423306522349cb8a"
+    },
+    "exp4_overall_summary.csv": {
+      "sha256": "bc83549aa5e2d0ccc613a5ec26765c892160117d965fbe3a4e8287655da7a001"
+    },
+    "exp5_runs.jsonl": {
+      "sha256": "860ec4f29062d5a09cee32ed5ed90b7e734461c6cd83d387c0c181d2c80694e8"
+    },
+    "exp5_campaign_summary.csv": {
+      "sha256": "49ef082999d8308106bbe723e8fa08789a9fd142df3bb96e0f60f39e90f1b880"
+    },
+    "exp5_overall_summary.csv": {
+      "sha256": "aa9fc792c4bc5296883c636d0a6ba8b3be9b38928f3ee9c1ed4c99f20c0f0416"
+    },
+    "exp5_paired_deltas.csv": {
+      "sha256": "5e7efdcabb44185b0fb6512c61160f7365d2484e8780003666d546d9c528c8dc"
+    },
+    "exp5_effect_summary.csv": {
+      "sha256": "12ba06f8d3f895c4b7eb9d98c8dc2320737671e6acfadb8e7e715d996b8e603d"
+    },
+    "docker_smoke.json": {
+      "sha256": "d9827691aaece8e22f08fefbf3b998bb686fe7e7b6dd2ab1368f31f2a7808e6e"
+    },
+    "RESULTS.md": {
+      "sha256": "c23fef788d7cc88ceb61e81352fc102c3971b8eda4c856b43516cfff2b8347ac"
+    }
+  }
+}

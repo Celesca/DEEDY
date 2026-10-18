@@ -10,9 +10,9 @@ The key design choice is the **evidence split**. Each campaign's evidence is div
 
 ## What the paper found
 
-The evaluation covers five Thai campaigns (Parameter Gelato, KFC Bucket Ware, MK Buffet, Walk/Run for Glasses by Top Charoen, and Thai Chuai Thai Plus) with 5,000 comments from 33 posts.
+The evaluation covers five Thai campaigns (Parameter Gelato, KFC Bucket Ware, MK Buffet, Walk/Run for Glasses by Top Charoen, and Thai Chuai Thai Plus) with 4,985 unique comments from 33 posts.
 
-- **Experiments 1–5** made 1,300 OpenRouter generation calls (DeepSeek V4 Flash and Qwen3 8B). They varied grounding, Thai-context prompting, the response model, feed and network assumptions, and message clarity. No contrast had a confidence interval for the mean that excluded zero. With five campaigns, these experiments can't detect effects smaller than about 0.02–0.10 JSD.
+- **Experiments 1–5** made 1,300 OpenRouter generation calls (DeepSeek V4 Flash and Qwen3 8B). They varied grounding, Thai-context prompting, the response model, feed and network assumptions, and message clarity. DeepSeek matched the authentic sentiment distribution more closely than Qwen, and grounding made Qwen's distribution worse; both effects hold under a campaign-clustered 95% CI. Every agent configuration produced almost no negative reactions. The other contrasts can't resolve effects smaller than about 0.03–0.10 JSD with five campaigns.
 - **Blinded judge**: GLM-5.3-Flash judged 741 real–synthetic pairs twice each, with the A/B order reversed the second time. It picked the authentic comment in 59.3% of judgments, so the synthetic-realism score was 0.406 (95% CI 0.374–0.438). It still rated the synthetic reactions as more natural and more relevant to the campaign. In short, the simulated comments are too polished.
 - **Bottom line**: DEEDY gives an auditable workflow and a useful sensitivity analysis. It does not show behavioral fidelity, campaign effectiveness, or forecasting ability.
 
@@ -33,7 +33,7 @@ DEEDY adapts [MiroFish](https://mirofish.homes/blog/mirofish-project), which tur
 All LLM calls go through [OpenRouter](https://openrouter.ai/), so one key is enough:
 
 ```sh
-cp MiroFish_App/.env.example MiroFish_App/.env   # then set OPENROUTER_API_KEY
+cp .env.example .env      # one file at the repo root; set OPENROUTER_API_KEY
 pip install -r MiroFish_App/backend/requirements.txt
 ```
 
@@ -83,13 +83,23 @@ Add `--summary <csv>` to `paired_contrast_ci` to rescore every run against a dif
 
 ### Sentiment reference
 
-The reference distribution used in the paper comes from an LLM ensemble that labeled the first 80 comments of each campaign; the counts were then rescaled ([`llm_prelabel.py`](1_data-prep/apify/llm_prelabel.py)). To label all 5,000 comments one at a time instead:
+The paper's reference labels every unique comment with `openai/gpt-6-luna-decisions` through the OpenRouter Decisions API. The labels are deterministic, and the labeler comes from neither generator's model family:
 
 ```sh
-python 1_data-prep/apify/label_all_comments.py --model z-ai/glm-5.3-flash
+python 1_data-prep/apify/label_all_comments.py     # resumable; writes campaign_sentiment_summary_full.csv
 ```
 
-This writes `campaign_sentiment_summary_full.csv`, which works directly as the `--summary` input above. Use a labeler from a different model family than the generators so the labels aren't biased toward their own outputs.
+To regenerate every reference-dependent number in the paper without calling a model, first rerun the non-generative sweep, because its population is seeded from the reference:
+
+```sh
+cd MiroFish_App
+python experiments/run_paper_pilot.py --summary ../1_data-prep/apify/data/campaign_sentiment_summary_full.csv \
+  --threads ../1_data-prep/apify/data/social_comments_crawled.jsonl --output result_fullref
+python -m experiments.rescore_reference --summary ../1_data-prep/apify/data/campaign_sentiment_summary_full.csv --sweep result_fullref
+python -m experiments.paired_contrast_ci --summary ../1_data-prep/apify/data/campaign_sentiment_summary_full.csv --out result_fullref/paired_contrast_ci.csv
+```
+
+The submitted version's reference, an ensemble that labeled only the first 80 comments per campaign ([`llm_prelabel.py`](1_data-prep/apify/llm_prelabel.py)), is kept in `campaign_sentiment_summary.csv` for sensitivity checks.
 
 ## Limitations
 

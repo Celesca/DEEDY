@@ -39,16 +39,29 @@ therefore share their first arm and are not independent tests.
 
 \textit{Sentiment labels.} Generated reactions carry the sentiment label the
 generator assigned to them; these are self-reports, not independent
-annotations. The authentic reference proportions in
-Table~I of the main paper were produced before the experiments by a
-critique-and-synthesis LLM ensemble (DeepSeek V4 Flash, Qwen3.7 Flash, and
-Gemini 3.5 Flash Lite as critics at temperature 0.2; GPT-5.6 Terra as
-synthesizer at temperature 0.1). The ensemble labeled the first 80 crawled
-comments of each campaign, and the counts were rescaled to the campaign
-total. The reference is therefore a weak, sample-based estimate. As an
-independent check, the judge's own sentiment labels for the 741 sampled
-authentic comments diverge from it by $\mathrm{JSD}=0.077$, which is small
-compared with the synthetic divergence of 0.215.
+annotations. The authentic reference proportions in Table~I of the main paper
+come from labeling every unique comment (4,985 after removing 15 verbatim
+duplicates) with GPT-6 Luna Decisions (\texttt{openai/gpt-6-luna-decisions})
+through the OpenRouter Decisions API. Each comment is a three-way choice
+question (positive: praise, desire to buy, enjoyment, support; negative:
+complaint, criticism, mockery, distrust, anger; neutral: questions, tagging,
+information, off-topic, or no clear attitude), asked in batches of 25 with the
+campaign name, and sarcasm and slang are judged by intent. Repeated runs
+returned identical labels and probabilities. Reasoning-mandatory chat models
+(e.g., GLM-5.3-Flash) agreed with themselves on only 12 of 25 comments in a
+pilot and were not used. The labeler belongs to neither generator family. As
+an independent check, the judge's labels for the 741 sampled authentic
+comments diverge from the reference by $\mathrm{JSD}=0.070$, against 0.293 for
+synthetic reactions.
+
+\textit{Earlier reference (sensitivity).} The submitted version used a
+critique-and-synthesis LLM ensemble that labeled only the first 80 crawled
+comments per campaign and rescaled the counts. That reference differs from the
+full-corpus one by JSD 0.10--0.30 per campaign (largest for KFC, whose positive
+share fell from 0.64 to 0.33). Under it, no paired contrast in Table~VI
+excluded zero; under the full-corpus reference, the DeepSeek--Qwen and Qwen
+grounding contrasts do. Both sets of results are reproduced by
+\texttt{rescore\_reference.py}.
 
 \textit{Artifacts.} Run manifests record runner hashes, input-file hashes,
 model identifiers, per-token prices, and parameters. Prompts are built by
