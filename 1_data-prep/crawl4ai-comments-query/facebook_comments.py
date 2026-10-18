@@ -63,6 +63,9 @@ class ExtractedComment:
     raw_text: str
     author: str | None
     permalink: str | None
+    comment_id: str | None = None
+    parent_comment_id: str | None = None
+    depth: int = 0
 
 
 class FacebookPageParser(HTMLParser):
@@ -208,11 +211,30 @@ def extract_comments(page_html: str, max_comments: int) -> tuple[str | None, lis
     post_text = payload.get("post_text") or None
     if max_comments <= 0:
         return post_text, []
+    items = [item for item in payload.get("comments", []) if isinstance(item, dict)]
+    # Reply structure: Facebook's own id from comment_id/reply_comment_id links
+    # when present, else a DOM-position id; the parent comes from the reply link
+    # or, failing that, from the enclosing comment article.
+    ids_by_dom = {
+        item.get("dom_index"): str(item.get("comment_id") or "") or f"dom:{item.get('dom_index')}"
+        for item in items
+    }
+    parent_by_dom = {
+        item.get("dom_index"): str(item.get("parent_comment_id") or "")
+        or ids_by_dom.get(item.get("dom_parent_index"))
+        for item in items
+    }
+    dom_by_id = {cid: dom for dom, cid in ids_by_dom.items()}
     comments: list[ExtractedComment] = []
     seen: set[str] = set()
-    for item in payload.get("comments", []):
-        if not isinstance(item, dict):
-            continue
+    for item in items:
+        dom_index = item.get("dom_index")
+        comment_id = ids_by_dom.get(dom_index) if dom_index is not None else None
+        parent_id = parent_by_dom.get(dom_index) if dom_index is not None else None
+        depth, cursor = 0, dom_index
+        while cursor is not None and parent_by_dom.get(cursor) and depth < 50:
+            depth += 1
+            cursor = dom_by_id.get(parent_by_dom[cursor])
         parsed = clean_comment(
             str(item.get("raw_text") or ""),
             explicit_author=str(item.get("author") or "") or None,
@@ -230,6 +252,9 @@ def extract_comments(page_html: str, max_comments: int) -> tuple[str | None, lis
                 raw_text=parsed.raw_text,
                 author=parsed.author,
                 permalink=permalink,
+                comment_id=comment_id,
+                parent_comment_id=parent_id or None,
+                depth=depth,
             )
         )
         if len(comments) >= max_comments:
@@ -281,9 +306,29 @@ return await (async () => {{
   const postMessage = document.querySelector('[data-ad-preview="message"], [data-ad-comet-preview="message"]');
   const comments = [];
   const articles = [...document.querySelectorAll('[role="article"]')];
-  for (const article of articles) {{
+  const commentIds = (article) => {{
+    // A reply link carries reply_comment_id (self) and comment_id (parent);
+    // a top-level link carries comment_id only. Skip links inside nested replies.
+    for (const link of article.querySelectorAll('a[href*="comment_id="]')) {{
+      if (link.closest('[role="article"]') !== article) continue;
+      try {{
+        const params = new URL(link.href, location.href).searchParams;
+        const reply = params.get('reply_comment_id');
+        const top = params.get('comment_id');
+        if (reply) return {{ id: reply, parent: top || '' }};
+        if (top) return {{ id: top, parent: '' }};
+      }} catch (_) {{}}
+    }}
+    return {{ id: '', parent: '' }};
+  }};
+  for (const [domIndex, article] of articles.entries()) {{
     if (article === postMessage || article.contains(postMessage)) continue;
-    const rawText = (article.innerText || '').trim();
+    // innerText of a comment includes its nested replies; strip them.
+    let rawText = (article.innerText || '').trim();
+    for (const nested of article.querySelectorAll('[role="article"]')) {{
+      const nestedText = (nested.innerText || '').trim();
+      if (nestedText) rawText = rawText.replace(nestedText, '').trim();
+    }}
     if (!rawText) continue;
     const aria = article.getAttribute('aria-label') || '';
     const parentArticle = article.parentElement && article.parentElement.closest('[role="article"]');
@@ -299,10 +344,15 @@ return await (async () => {{
     const permalinkNode = [...article.querySelectorAll('a[href]')].find((a) =>
       /\/posts\/|story_fbid=|\/permalink\.php|\/photo|\/videos\/|\/reel\//i.test(a.getAttribute('href') || '')
     );
+    const ids = commentIds(article);
     comments.push({{
       raw_text: rawText,
       author: profileLink ? (profileLink.innerText || '').trim() : '',
-      permalink: permalinkNode ? permalinkNode.href : ''
+      permalink: permalinkNode ? permalinkNode.href : '',
+      comment_id: ids.id,
+      parent_comment_id: ids.parent,
+      dom_index: domIndex,
+      dom_parent_index: parentArticle ? articles.indexOf(parentArticle) : -1
     }});
   }}
 
@@ -498,6 +548,9 @@ async def collect_post(
             "post_url": canonicalize_facebook_url(final_url) or post_url,
             "comment_permalink": comment.permalink,
             "comment_index": index,
+            "comment_id": comment.comment_id,
+            "parent_comment_id": comment.parent_comment_id,
+            "reply_depth": comment.depth,
             "comment_text": comment.text,
             "post_text": post_text,
             "collected_at": collected_at,

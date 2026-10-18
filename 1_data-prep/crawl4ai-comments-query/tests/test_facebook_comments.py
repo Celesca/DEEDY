@@ -84,6 +84,25 @@ class FacebookCommentsTests(unittest.TestCase):
         self.assertEqual(comments[0].text, "เห็นด้วยครับ")
         self.assertEqual(comments[0].author, "สมชาย")
 
+    def test_extract_comments_keeps_reply_structure(self):
+        payload = {
+            "post_text": "",
+            "comments": [
+                {"raw_text": "เอ\nอร่อยมาก", "author": "เอ", "permalink": "",
+                 "comment_id": "100", "parent_comment_id": "", "dom_index": 0, "dom_parent_index": -1},
+                {"raw_text": "บี\nจริงครับ", "author": "บี", "permalink": "",
+                 "comment_id": "101", "parent_comment_id": "100", "dom_index": 1, "dom_parent_index": 0},
+                {"raw_text": "ซี\nเห็นด้วย", "author": "ซี", "permalink": "",
+                 "comment_id": "", "parent_comment_id": "", "dom_index": 2, "dom_parent_index": 1},
+            ],
+        }
+        encoded = json.dumps(payload, ensure_ascii=False).replace("<", "\\u003c")
+        page = f'<script id="deedy-facebook-payload" type="application/json">{encoded}</script>'
+        _, comments = MODULE.extract_comments(page, 100)
+        self.assertEqual([c.comment_id for c in comments], ["100", "101", "dom:2"])
+        self.assertEqual([c.parent_comment_id for c in comments], [None, "100", "101"])
+        self.assertEqual([c.depth for c in comments], [0, 1, 2])
+
 
 if __name__ == "__main__":
     unittest.main()
