@@ -32,6 +32,8 @@ def main() -> int:
     parser.add_argument("platform", choices=["facebook", "tiktok"])
     parser.add_argument("--profile", help="logged-in browser profile (required for facebook)")
     parser.add_argument("--max-comments", type=int, default=2000)
+    parser.add_argument("--campaign", action="append", default=[],
+                        help="only crawl this campaign slug (repeatable), e.g. mk-buffet")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     if args.platform == "facebook" and not args.profile:
@@ -41,6 +43,11 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     rows = [line.split("\t") for line in (HERE / "posts" / f"{args.platform}_posts_by_campaign.tsv")
             .read_text(encoding="utf-8").splitlines() if line.strip()]
+    if args.campaign:
+        rows = [row for row in rows if slug(row[0]) in args.campaign]
+        if not rows:
+            parser.error(f"no posts for {args.campaign}; slugs: kfc-bucket-ware, mk-buffet, "
+                         "parameter-gelato, top-charoen, thai-chuai-thai-plus")
     failures = 0
     for index, (campaign, url, _count) in enumerate(rows, 1):
         output = out_dir / f"{args.platform}_{slug(campaign)}.jsonl"
