@@ -2,7 +2,7 @@
 
 ## Why
 
-Reviewer 2 noted that we have no real interaction network to validate how comments spread in the simulator. The existing crawl stores comments but not **which comment replies to which** (`parent_comment_id` is empty everywhere). We will recrawl the same posts with reply structure, then compare it with the simulated cascades from Experiment 4.
+we have no real interaction network to validate how comments spread in the simulator. The existing crawl stores comments but not **which comment replies to which** (`parent_comment_id` is empty everywhere). We will recrawl the same posts with reply structure, then compare it with the simulated cascades from Experiment 4.
 
 | Task      | Owner     | Posts                            |
 | --------- | --------- | -------------------------------- |
@@ -86,13 +86,6 @@ python -c "import json,glob; [print(f, sum(1 for _ in open(f,encoding='utf-8')),
 ```
 
 If a file has **no replies at all (0 replies)**, report it. Either Facebook did not show the replies or the scraper's selectors broke.
-
-### 6. Send the results
-
-Send all `output/replies/facebook_*.jsonl` files to Paweekorn through a private team channel.
-
-- **Do not commit** these files to the public repo. They contain comment text. Author names are not recorded.
-- Do not use `--include-author`.
 
 ---
 
