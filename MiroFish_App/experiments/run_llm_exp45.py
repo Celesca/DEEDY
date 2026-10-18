@@ -758,7 +758,7 @@ def main() -> int:
         )
     key = api_key()
     if not is_real_key(key):
-        raise RuntimeError("OPENROUTER_API_KEY is missing from MiroFish_App/.env")
+        raise RuntimeError("OPENROUTER_API_KEY is missing from the repository-root .env")
     validate_key(base_url, key)
 
     calls_path = args.output / "llm_exp45_calls.jsonl"

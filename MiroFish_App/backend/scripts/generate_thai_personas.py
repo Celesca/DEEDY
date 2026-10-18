@@ -22,7 +22,7 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(messag
 logger = logging.getLogger("thai_persona_generator")
 
 def load_env():
-    env_path = os.path.join(_backend_dir, "..", ".env")
+    env_path = os.path.join(_backend_dir, "..", "..", ".env")
     if not os.path.exists(env_path):
         return
     with open(env_path, encoding="utf-8") as f:

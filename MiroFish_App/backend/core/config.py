@@ -13,7 +13,7 @@ from typing import Optional
 
 def _load_dotenv() -> None:
     """อ่าน .env จาก root ของโปรเจกต์ (ไม่ทับค่าที่ตั้งไว้ใน environment แล้ว)"""
-    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
     path = os.path.join(root, ".env")
     if not os.path.exists(path):
         return

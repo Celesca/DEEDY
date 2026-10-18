@@ -119,7 +119,7 @@ class Job:
 
 
 def load_env() -> None:
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[2]
     env_path = root / ".env"
     if not env_path.exists():
         return
@@ -856,7 +856,7 @@ def main() -> int:
     key = api_key()
     if not is_real_key(key):
         raise RuntimeError(
-            "OPENROUTER_API_KEY is missing. Add it to MiroFish_App/.env; the key is never printed or committed."
+            "OPENROUTER_API_KEY is missing. Add it to the repository-root .env; the key is never printed or committed."
         )
     validate_key(base_url, key)
 
