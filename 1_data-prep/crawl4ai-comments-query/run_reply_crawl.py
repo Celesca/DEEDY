@@ -57,7 +57,8 @@ def main() -> int:
         else:
             command = [sys.executable, str(HERE / "facebook_comments.py"), "post", "--post-url", url,
                        "--profile", args.profile, "--output", str(output),
-                       "--max-comments", str(args.max_comments)]
+                       "--max-comments", str(args.max_comments),
+                       "--scroll-rounds", "150", "--click-rounds", "150"]
         print(f"[{index}/{len(rows)}] {campaign}: {url}")
         if args.dry_run:
             print("   ", " ".join(command))

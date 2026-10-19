@@ -1,3 +1,4 @@
+import base64
 import importlib.util
 import json
 import sys
@@ -31,6 +32,47 @@ class FacebookCommentsTests(unittest.TestCase):
             "https://m.facebook.com/example/posts/123/?fbclid=tracking"
         )
         self.assertEqual(actual, "https://www.facebook.com/example/posts/123")
+
+    def test_canonicalize_accepts_percent_encoded_slug_and_photos_path(self):
+        slug = "%E0%B8%A7%E0%B8%B4%E0%B9%88%E0%B8%87/1451301307031340/"
+        for path in (f"page/posts/{slug}", f"page/photos/{slug}"):
+            with self.subTest(path=path):
+                actual = MODULE.canonicalize_facebook_url(f"https://www.facebook.com/{path}")
+                self.assertEqual(actual, f"https://www.facebook.com/{path}".rstrip("/"))
+
+    def test_extract_comments_resolves_reply_tree_from_aria_labels(self):
+        def b64(comment_id):
+            return base64.b64encode(f"comment:111_{comment_id}".encode()).decode()
+
+        def item(dom_index, label, text, comment_id):
+            return {
+                "dom_index": dom_index, "dom_parent_index": -1, "aria_label": label,
+                "raw_text": text, "author": "", "permalink": "", "parent_comment_id": "",
+                "comment_id": b64(comment_id),
+            }
+
+        items = [
+            {"dom_index": 0, "dom_parent_index": -1, "aria_label": "", "raw_text": "sidebar noise",
+             "author": "", "permalink": "", "comment_id": "", "parent_comment_id": ""},
+            item(1, "ความคิดเห็นจาก Ann Lee เมื่อ 3 สัปดาห์ที่แล้ว", "Ann Lee\nroot one", 101),
+            item(2, "ข้อความตอบกลับจาก MK Restaurants ต่อความคิดเห็นของ Ann Lee เมื่อ 3 สัปดาห์ที่แล้ว",
+                 "MK Restaurants\nthanks", 102),
+            item(3, "Bob ตอบกลับการตอบกลับของ MK Restaurants 3 สัปดาห์ที่แล้ว", "Bob\nnice", 103),
+            item(4, "ความคิดเห็นจาก Cy เมื่อ 2 สัปดาห์ที่แล้ว", "Cy\nsame text", 104),
+            item(5, "ความคิดเห็นจาก Dee เมื่อ 2 สัปดาห์ที่แล้ว", "Dee\nsame text", 105),
+        ]
+        page = (
+            '<html><body><script id="deedy-facebook-payload" type="application/json">'
+            + json.dumps({"post_text": "post", "comments": items}) + "</script></body></html>"
+        )
+        _, comments = MODULE.extract_comments(page, 50)
+        by_id = {c.comment_id: c for c in comments}
+        self.assertEqual(len(comments), 5, "sidebar article dropped, equal texts kept")
+        self.assertIsNone(by_id["101"].parent_comment_id)
+        self.assertEqual((by_id["102"].parent_comment_id, by_id["102"].depth), ("101", 1))
+        self.assertEqual((by_id["103"].parent_comment_id, by_id["103"].depth), ("102", 2))
+        self.assertIsNone(by_id["104"].parent_comment_id)
+        self.assertEqual(by_id["105"].depth, 0)
 
     def test_canonicalize_story_url_keeps_identifiers(self):
         actual = MODULE.canonicalize_facebook_url(
