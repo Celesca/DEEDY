@@ -12,8 +12,9 @@ The key design choice is the **evidence split**. Each campaign's evidence is div
 
 The evaluation covers five Thai campaigns (Parameter Gelato, KFC Bucket Ware, MK Buffet, Walk/Run for Glasses by Top Charoen, and Thai Chuai Thai Plus) with 4,985 unique comments from 33 posts.
 
-- **Experiments 1–5** made 1,300 OpenRouter generation calls (DeepSeek V4 Flash and Qwen3 8B). They varied grounding, Thai-context prompting, the response model, feed and network assumptions, and message clarity. DeepSeek matched the authentic sentiment distribution more closely than Qwen, and grounding made Qwen's distribution worse; both effects hold under a campaign-clustered 95% CI. Every agent configuration produced almost no negative reactions. The other contrasts can't resolve effects smaller than about 0.03–0.10 JSD with five campaigns.
-- **Blinded judge**: GLM-5.3-Flash judged 741 real–synthetic pairs twice each, with the A/B order reversed the second time. It picked the authentic comment in 59.3% of judgments, so the synthetic-realism score was 0.406 (95% CI 0.374–0.438). It still rated the synthetic reactions as more natural and more relevant to the campaign. In short, the simulated comments are too polished.
+- **Experiments 1–5** made 1,300 OpenRouter generation calls (DeepSeek V4 Flash and Qwen3.5 Flash; Qwen3.5 Flash replaced Qwen3 8B after OpenRouter retired it). They varied grounding, Thai-context prompting, the response model, feed and network assumptions, and message clarity. No paired contrast excludes zero under a campaign-clustered 95% CI; with five campaigns, effects smaller than about 0.03–0.05 JSD can't be resolved. Every agent configuration under-produced negative reactions (at most 7% against 9–46% in the authentic comments). Seed reliability is moderate to good (ICC 0.49–0.88).
+- **Blinded judge**: GLM-5.3-Flash judged 800 real–synthetic pairs twice each, with the A/B order reversed the second time. It picked the synthetic reaction as authentic in 68.3% of judgments (realism 0.684, campaign-clustered 95% CI 0.590–0.740) and rated it higher on every quality dimension. The judge rewards polish, so its scores are not evidence of realism.
+- **Observed reply trees** (recrawled from 32 Facebook and TikTok posts) are flat: the largest thread holds 1–8% of a post's comments, whereas simulated cascades hold 11–42%.
 - **Bottom line**: DEEDY gives an auditable workflow and a useful sensitivity analysis. It does not show behavioral fidelity, campaign effectiveness, or forecasting ability.
 
 ## Repository layout
@@ -21,10 +22,13 @@ The evaluation covers five Thai campaigns (Parameter Gelato, KFC Bucket Ware, MK
 | Path | Contents |
 |---|---|
 | [`1_data-prep/`](1_data-prep/) | Comment collection (Apify, crawl4ai), cleaning, and sentiment labeling |
-| [`MiroFish_App/`](MiroFish_App/) | **The current application**: backend, frontend, and the paper experiments in [`experiments/`](MiroFish_App/experiments/), with outputs in [`result/`](MiroFish_App/result/) |
+| [`MiroFish_App/`](MiroFish_App/) | **The current application**: backend, frontend, and the paper experiments in [`experiments/`](MiroFish_App/experiments/) |
+| [`MiroFish_App/result_rerun/`](MiroFish_App/result_rerun/) | **Outputs reported in the paper**: Experiments 1–5 and the judge with Qwen3.5 Flash and the full-corpus reference, plus contrasts and reliability |
+| [`MiroFish_App/result_fullref/`](MiroFish_App/result_fullref/) | Non-generative sweep (Table V) and reply-tree comparison, seeded from the full-corpus reference |
+| [`MiroFish_App/result/`](MiroFish_App/result/) | The first (31 August) version's outputs (Qwen3 8B, 80-comment reference), kept for comparison |
 | [`2_mirofish/`](2_mirofish/) | Earlier MiroFish fork with an architecture guide and the first DEEDY Thai core |
-| [`paper_plan/paper/`](paper_plan/paper/) | Paper sources. The camera-ready version is `31-8-2026.tex`, plus `supplementary.tex` |
-| [`docs/`](docs/) | The pipeline diagram above (HTML source and SVG) |
+| [`paper_plan/paper/`](paper_plan/paper/) | Paper sources. The current version is `25-10-2026.tex` with `supplementary.tex`; `31-8-2026.tex` is the first version |
+| [`docs/`](docs/) | The pipeline diagram above (HTML source and SVG), [`prompts.md`](docs/prompts.md) (every prompt, verified against the run logs), and [`CHANGES.md`](docs/CHANGES.md) (what changed since the first version) |
 
 DEEDY adapts [MiroFish](https://mirofish.homes/blog/mirofish-project), which turns seed documents into a GraphRAG-grounded world and runs [OASIS](https://github.com/camel-ai/oasis) social interactions. The scored experiments call the generator models directly with a fixed scenario packet. They don't use the full GraphRAG/OASIS runtime, which serves the interactive application.
 
@@ -46,38 +50,40 @@ Run these from the repository root. Each runner supports `--dry-run`, which prin
 ```sh
 # Experiments 1–3: grounding, Thai prompting, response model
 python3 MiroFish_App/experiments/run_llm_exp123.py \
-  --summary 1_data-prep/apify/data/campaign_sentiment_summary.csv \
+  --summary 1_data-prep/apify/data/campaign_sentiment_summary_full.csv \
   --threads 1_data-prep/apify/data/social_comments_crawled.jsonl \
   --analysis 1_data-prep/apify/data/campaign_sentiment_analysis.jsonl \
-  --output MiroFish_App/result
+  --output MiroFish_App/result_rerun
 
 # Experiments 4–5: feed/network sensitivity and message clarity
 python3 MiroFish_App/experiments/run_llm_exp45.py \
   --scenarios MiroFish_App/experiments/exp45_scenarios.json \
-  --summary 1_data-prep/apify/data/campaign_sentiment_summary.csv \
-  --output MiroFish_App/result
+  --summary 1_data-prep/apify/data/campaign_sentiment_summary_full.csv \
+  --output MiroFish_App/result_rerun
 
 # Blinded real-vs-synthetic judge
 python3 MiroFish_App/experiments/run_llm_judge_exp45.py \
-  --synthetic MiroFish_App/result/llm_exp45_calls.jsonl \
+  --synthetic MiroFish_App/result_rerun/llm_exp45_calls.jsonl \
   --real-comments 1_data-prep/apify/data/social_comments_crawled.jsonl \
   --analysis 1_data-prep/apify/data/campaign_sentiment_analysis.jsonl \
-  --summary 1_data-prep/apify/data/campaign_sentiment_summary.csv \
+  --summary 1_data-prep/apify/data/campaign_sentiment_summary_full.csv \
   --scenarios MiroFish_App/experiments/exp45_scenarios.json \
-  --output MiroFish_App/result
+  --output MiroFish_App/result_rerun
 ```
 
 Docker equivalents (`docker compose --profile experiments run --rm llm-experiments`, and so on) are listed in [`MiroFish_App/experiments/README.md`](MiroFish_App/experiments/README.md).
 
 ### Analyses that need no API key
 
-These scripts read the stored outputs in `MiroFish_App/result/` and write CSVs next to them. Run them from `MiroFish_App/`:
+These scripts read stored outputs and write CSVs next to them. Run them from `MiroFish_App/`, adding `--results result_rerun` to reproduce the paper (`label_agreement` and `dump_prompts` already read it):
 
 | Command | Produces |
 |---|---|
 | `python -m experiments.paired_contrast_ci` | Paired JSD contrasts (Table VI): run-to-run spread and a cluster-bootstrap CI of the mean |
 | `python -m experiments.judge_cluster_ci` | Judge metrics with pair-, campaign–seed-, and campaign-clustered CIs |
 | `python -m experiments.seed_reliability` | How well campaign-level JSD reproduces across seeds (ICC) |
+| `python -m experiments.label_agreement` | Agreement (Cohen's kappa) between the judge's and the reference's sentiment labels |
+| `python -m experiments.dump_prompts` | Rebuilds every prompt, checks it against the logged hash, and writes `docs/prompts.md` |
 
 Add `--summary <csv>` to `paired_contrast_ci` to rescore every run against a different sentiment reference without calling a model again.
 
@@ -99,12 +105,12 @@ python -m experiments.rescore_reference --summary ../1_data-prep/apify/data/camp
 python -m experiments.paired_contrast_ci --summary ../1_data-prep/apify/data/campaign_sentiment_summary_full.csv --out result_fullref/paired_contrast_ci.csv
 ```
 
-The submitted version's reference, an ensemble that labeled only the first 80 comments per campaign ([`llm_prelabel.py`](1_data-prep/apify/llm_prelabel.py)), is kept in `campaign_sentiment_summary.csv` for sensitivity checks.
+The first version's reference, an ensemble that labeled only the first 80 comments per campaign ([`llm_prelabel.py`](1_data-prep/apify/llm_prelabel.py)), is kept in `campaign_sentiment_summary.csv` for sensitivity checks.
 
 ## Limitations
 
 - The campaigns are a convenience sample of public posts, not a representative sample of Thai consumers.
-- The crawl has no reply links. Network results are therefore model sensitivity analyses, not validated cascades.
+- Observed reply trees are much flatter than the simulated cascades, so network results are sensitivity bounds, not validated cascades.
 - Sentiment labels come from LLMs. Native-Thai human evaluation is still pending.
 - The study uses a single LLM judge, and that judge shows measurable position bias.
 

@@ -32,6 +32,31 @@ class TikTokCommentsTests(unittest.TestCase):
         self.assertNotIn("user", rows[0])
         self.assertTrue(all("secret" not in str(r) for r in rows))
 
+    def test_reads_comments_from_har_export(self):
+        import base64
+        import json
+        import tempfile
+
+        top = {"comments": [{"cid": "1", "text": "a", "aweme_id": "999", "reply_id": "0"}]}
+        reply = {"comments": [{"cid": "2", "text": "b", "aweme_id": "999", "reply_id": "1"},
+                              {"cid": "1", "text": "a", "aweme_id": "999", "reply_id": "0"}]}
+        har = {"log": {"entries": [
+            {"request": {"url": "https://www.tiktok.com/api/comment/list/?aweme_id=999"},
+             "response": {"content": {"text": json.dumps(top)}}},
+            {"request": {"url": "https://www.tiktok.com/api/comment/list/reply/?item_id=999"},
+             "response": {"content": {"encoding": "base64",
+                                      "text": base64.b64encode(json.dumps(reply).encode()).decode()}}},
+            {"request": {"url": "https://www.tiktok.com/api/item/detail/"},
+             "response": {"content": {"text": "{}"}}},
+        ]}}
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "x.har"
+            path.write_text(json.dumps(har), encoding="utf-8")
+            rows = MODULE.rows_from_har(path)
+        self.assertEqual(sorted(r["comment_id"] for r in rows), ["1", "2"])
+        self.assertEqual({r["comment_id"]: r["parent_comment_id"] for r in rows}, {"1": None, "2": "1"})
+        self.assertTrue(all(r["post_url"].endswith("999") for r in rows))
+
     def test_ignores_malformed_payload(self):
         self.assertEqual(MODULE.parse_comment_payload({"comments": None}, "u"), [])
         self.assertEqual(MODULE.parse_comment_payload({"comments": [{"text": "no id"}]}, "u"), [])

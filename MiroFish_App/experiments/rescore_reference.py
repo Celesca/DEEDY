@@ -47,7 +47,9 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--summary", type=Path, required=True)
     parser.add_argument("--sweep", type=Path, default=None, help="run_paper_pilot output dir for Table V")
+    parser.add_argument("--results", type=Path, default=RESULTS, help="LLM and judge output dir")
     args = parser.parse_args()
+    results = args.results
     ref = load_reference(args.summary)
 
     print("== Table I reference N/Neu/P")
@@ -56,20 +58,20 @@ def main() -> None:
 
     print("== Table II (Exp. 1-3): mean JSD over 50 campaign-seed runs")
     groups = defaultdict(list)
-    for r in read_jsonl(RESULTS / "llm_exp123_metrics.jsonl"):
+    for r in read_jsonl(results / "llm_exp123_metrics.jsonl"):
         groups[(r["experiment"], r["condition"], r["model"].split("/")[0])].append(jsd(r, ref))
     for key in sorted(groups):
         print(f"  {key}: {mean(groups[key]):.4f}")
 
     print("== Tables III/IV (Exp. 4-5): mean JSD")
     groups = defaultdict(list)
-    for r in read_jsonl(RESULTS / "llm_exp45_metrics.jsonl"):
+    for r in read_jsonl(results / "llm_exp45_metrics.jsonl"):
         groups[(r["experiment"], r["model"].split("/")[0], r["variant"], r["feed"], r["network"])].append(jsd(r, ref))
     for key in sorted(groups):
         print(f"  {key}: {mean(groups[key]):.4f}")
 
     print("== Judge: judge-labeled sentiment JSD (real / synthetic)")
-    pairs = read_jsonl(RESULTS / "llm_judge_exp45_pairs.jsonl")
+    pairs = read_jsonl(results / "llm_judge_exp45_pairs.jsonl") if (results / "llm_judge_exp45_pairs.jsonl").exists() else []
 
     def judge_jsd(rows: list[dict], source: str) -> float:
         dist = [mean(r[f"{source}_{s}_weight"] for r in rows) for s in ORDER]
@@ -80,7 +82,8 @@ def main() -> None:
         target = [sum(ref[c][i] * n for c, n in counts.items()) / len(rows) for i in range(3)]
         return js_distance(dist, target)
 
-    print(f"  global: real={judge_jsd(pairs, 'real'):.3f} synthetic={judge_jsd(pairs, 'synthetic'):.3f}")
+    if pairs:
+        print(f"  global: real={judge_jsd(pairs, 'real'):.3f} synthetic={judge_jsd(pairs, 'synthetic'):.3f}")
     by_campaign = defaultdict(list)
     for r in pairs:
         by_campaign[r["campaign"]].append(r)

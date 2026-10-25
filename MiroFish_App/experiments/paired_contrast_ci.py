@@ -1,6 +1,6 @@
 """Recompute Table VI paired sentiment-JSD contrasts with uncertainty of the mean.
 
-Reviewer 1 asked to separate empirical variation across matched units from
+This script separates empirical variation across matched units from
 uncertainty in mean effects. For each contrast this reports:
 
 - unit_p2.5 / unit_p97.5: spread of matched campaign-seed differences (the
@@ -30,7 +30,7 @@ import numpy as np
 from experiments.run_paper_pilot import js_distance
 
 DEEPSEEK = "deepseek/deepseek-v4-flash-0731"
-QWEN = "qwen/qwen3-8b"
+QWEN = "qwen"  # any Qwen comparator: qwen3-8b (31-8-2026 version) or qwen3.5-flash (current)
 NONE = "none"
 
 # (experiment label, comparison, contrast, experiment key, first arm, second arm)
@@ -45,11 +45,11 @@ CONTRASTS = [
     ("Exp. 2", "Qwen", "Thai-context - translated", "exp2_thai_adaptation",
      [("thai_context_prompt", QWEN)], [("translated_unadapted", QWEN)]),
     ("Exp. 3", "Cross-model", "DeepSeek - Qwen", "exp3_core_model",
-     [("deepseek_v4_flash", DEEPSEEK)], [("qwen3_8b", QWEN)]),
+     [("deepseek_v4_flash", DEEPSEEK)], [("comparison_model", QWEN)]),
     ("Exp. 3", "Cross-tier", "DeepSeek - stochastic ABM", "exp3_core_model",
      [("deepseek_v4_flash", DEEPSEEK)], [("non_generative_uniform_abm", NONE)]),
     ("Exp. 3", "Cross-tier", "Qwen - stochastic ABM", "exp3_core_model",
-     [("qwen3_8b", QWEN)], [("non_generative_uniform_abm", NONE)]),
+     [("comparison_model", QWEN)], [("non_generative_uniform_abm", NONE)]),
     ("Exp. 5", "Pooled generators", "Clarity - baseline", "exp5_application",
      [("clarity_frame", DEEPSEEK), ("clarity_frame", QWEN)],
      [("baseline", DEEPSEEK), ("baseline", QWEN)]),
@@ -70,7 +70,9 @@ def load_jsd(results: Path, targets: dict | None = None) -> dict:
         for line in (results / name).open(encoding="utf-8"):
             r = json.loads(line)
             cond = r.get("condition") or r.get("variant")
-            key = (r["experiment"], cond, r["model"], r["campaign"], r["seed"])
+            cond = "comparison_model" if cond == "qwen3_8b" else cond
+            model = QWEN if r["model"].startswith("qwen/") else r["model"]
+            key = (r["experiment"], cond, model, r["campaign"], r["seed"])
             if targets is None:
                 jsd[key] = r["sentiment_js_distance"]
             else:

@@ -74,10 +74,16 @@ def observed_by_campaign(specs: list[str]) -> dict[str, list[dict]]:
     out: dict[str, list[dict]] = defaultdict(list)
     for spec in specs:
         campaign, _, path = spec.partition("=")
+        # Reruns append, sometimes under a different URL form for the same post;
+        # keep the first row per comment id so no post or comment counts twice.
         posts: dict[str, list[dict]] = defaultdict(list)
+        seen: set[str] = set()
         for line in Path(path).open(encoding="utf-8"):
             if line.strip():
                 row = json.loads(line)
+                if row.get("comment_id") in seen:
+                    continue
+                seen.add(row.get("comment_id"))
                 posts[str(row.get("post_url") or "")].append(row)
         for post_url, rows in posts.items():
             out[campaign.strip()].append({"post_url": post_url, **tree_metrics(rows)})

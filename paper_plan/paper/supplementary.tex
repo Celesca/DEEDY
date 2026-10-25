@@ -22,13 +22,14 @@ application (graph construction, OASIS interaction, report agent) was not
 part of the scored evaluation.
 
 \textit{Generation settings.} Both generators were called through OpenRouter
-(\texttt{deepseek/deepseek-v4-flash-0731}, \texttt{qwen/qwen3-8b}) with
-temperature 0.8, provider reasoning disabled, JSON-schema output, and a
+(\texttt{deepseek/deepseek-v4-flash-0731}, \texttt{qwen/qwen3.5-flash-02-23})
+with temperature 0.8, provider reasoning disabled, JSON-schema output, and a
 deterministic request seed derived from campaign, condition, and run seed.
-Experiments~1--3 request 12 reactions per call (maximum 2,200 output tokens)
-from ten fixed Thai persona templates that vary region, age group, platform,
-and price sensitivity. Experiments~4--5 request eight agents per call
-(maximum 2,400 tokens), each choosing silence, like, share, comment, or reply.
+Experiments~1--3 request 12 reactions per call from ten fixed Thai persona
+templates that vary region, age group, platform, and price sensitivity.
+Experiments~4--5 request eight agents per call, each choosing silence, like,
+share, comment, or reply. Output caps were 2,200--4,096 tokens; the longest
+completion used 1,477, so no response was truncated.
 Feeds are chronological, popularity-ranked, or interest-ranked; networks are a
 post-affiliation proxy or a degree-matched random graph. The non-generative
 sweep uses populations of 200, 500, and 1,000, 12 rounds, and mean degree 6.
@@ -50,25 +51,97 @@ campaign name, and sarcasm and slang are judged by intent. Repeated runs
 returned identical labels and probabilities. Reasoning-mandatory chat models
 (e.g., GLM-5.3-Flash) agreed with themselves on only 12 of 25 comments in a
 pilot and were not used. The labeler belongs to neither generator family. As
-an independent check, the judge's labels for the 741 sampled authentic
-comments diverge from the reference by $\mathrm{JSD}=0.070$, against 0.293 for
-synthetic reactions.
+an independent check, the judge labeled the 800 sampled authentic comments;
+on the 690 whose two orientations agreed, it matched the reference on 83.2\%
+(Cohen's $\kappa=0.726$), and its label distribution diverges from the
+reference by $\mathrm{JSD}=0.084$, against 0.284 for synthetic reactions.
 
-\textit{Earlier reference (sensitivity).} The submitted version used a
-critique-and-synthesis LLM ensemble that labeled only the first 80 crawled
-comments per campaign and rescaled the counts. That reference differs from the
-full-corpus one by JSD 0.10--0.30 per campaign (largest for KFC, whose positive
-share fell from 0.64 to 0.33). Under it, no paired contrast in Table~VI
-excluded zero; under the full-corpus reference, the DeepSeek--Qwen and Qwen
-grounding contrasts do. Both sets of results are reproduced by
-\texttt{rescore\_reference.py}.
+\textit{Reliability.} Seed reliability is ICC(1) of per-run JSD with
+campaigns as subjects and the ten seeds as repeated measurements.
+
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}lrr@{}}
+\hline
+Arm & DeepSeek & Qwen \\
+\hline
+Grounded / Thai-context / Exp.~3 & 0.70 & 0.62 \\
+Ungrounded & 0.78 & 0.82 \\
+Translated/unadapted & 0.82 & 0.83 \\
+Normalized, no context & 0.88 & 0.50 \\
+Exp.~4 (six feed/network conditions) & 0.70--0.88 & 0.49--0.68 \\
+Exp.~5 baseline / clarity & 0.73 / 0.57 & 0.68 / 0.66 \\
+Stochastic ABM (Exp.~3) & \multicolumn{2}{c}{0.56} \\
+\hline
+\end{tabular}
+\end{center}
+
+\noindent Judge reliability: the preference agreed across the two
+presentation orders for 75.3\% of pairs, candidate A was chosen in 54.2\% of
+non-ties, and only 3 of 1,600 judgments were ties.
+
+\textit{Changes from the 31 August version.} (1) The sentiment reference is now the
+full-corpus labeling above. The 31 August version used an LLM ensemble that
+labeled only the first 80 comments per campaign and rescaled the counts; it
+differs by JSD 0.10--0.30 per campaign (largest for KFC, positive share 0.64
+vs.\ 0.33). (2) Qwen3-8B was retired by the provider, so Qwen3.5-Flash, closer
+in scale to DeepSeek-V4-Flash, replaced it in every experiment. With Qwen3-8B
+and the full-corpus reference, the DeepSeek--Qwen and Qwen grounding contrasts
+excluded zero; with Qwen3.5-Flash no contrast does. (3) Experiments~4--5 and
+the judge were rerun: the runners resume completed calls, and only 109 of the
+800 earlier Experiment~4--5 calls matched the final prompt, so the remainder
+used an unrecoverable earlier prompt. Every reported call now matches its
+logged prompt hash. (4) The judge uses a strict JSON schema, which removed
+invalid labels; on the same generations a free-form JSON run gave the same
+direction (64\% synthetic preferred). The 31 August run, with the earlier
+prompts and Qwen3-8B, preferred authentic comments (realism 0.41), so the
+judge outcome depends on the generations and is not a stable property of
+DEEDY. (5) Reply trees were recrawled (below). \texttt{rescore\_reference.py}
+reproduces the reference sensitivity.
+
+\textit{Observed reply trees.} All 21 Facebook posts (Crawl4AI with a
+logged-in profile) and 11 TikTok posts (the page's own comment-list responses
+in a logged-in Chrome session, with captchas solved by a person) were
+recrawled with comment and parent identifiers; Instagram (4 comments) was
+skipped. Rows were de-duplicated by comment identifier, and a reply whose
+parent was not loaded is treated as a root. Each top-level comment roots a
+thread, matching the simulator, where each seeded agent roots a cascade.
+Values below are per-post means; the simulated column uses the Experiment~4
+sweep at the population size nearest the mean post size. Facebook depth can
+be overstated by reply-to-reply links, so depth is not compared directly.
+
+\begin{center}
+\scriptsize
+\begin{tabular}{@{}llrrrr@{}}
+\hline
+Platform & Campaign & Comments & Reply share & Largest thread & Sim. largest \\
+\hline
+Facebook & KFC Bucket Ware & 1,376 & 0.266 & 0.078 & 0.418 \\
+Facebook & MK Buffet & 5,025 & 0.382 & 0.049 & 0.208 \\
+Facebook & Top Charoen & 2,111 & 0.349 & 0.027 & 0.114 \\
+Facebook & Thai Chuai Thai Plus & 1,217 & 0.144 & 0.073 & 0.381 \\
+TikTok & KFC Bucket Ware & 264 & 0.129 & 0.064 & 0.418 \\
+TikTok & Parameter Gelato & 1,502 & 0.127 & 0.020 & 0.407 \\
+TikTok & Thai Chuai Thai Plus & 591 & 0.103 & 0.007 & 0.193 \\
+\hline
+\end{tabular}
+\end{center}
+
+Collection viewed only public posts through the researchers' own accounts,
+stored no author names or handles, and did not bypass platform
+verification. Automated collection
+may nonetheless conflict with platform terms of service.
 
 \textit{Artifacts.} Run manifests record runner hashes, input-file hashes,
 model identifiers, per-token prices, and parameters. Prompts are built by
 \texttt{build\_prompt} in each runner and logged with a SHA-256 prompt hash
-per call. The paired-contrast and cluster-bootstrap analyses in
-Table~VI and Section~IV-B of the main paper are reproduced
-from stored outputs by \texttt{paired\_contrast\_ci.py} and
-\texttt{judge\_cluster\_ci.py} without further API calls.
+per call. The full prompts for every experiment and the judge, rebuilt and
+verified against these hashes, are in \texttt{docs/prompts.md} of the
+repository (\url{https://github.com/Celesca/DEEDY}); they are not reproduced
+here because they are in Thai. The paired-contrast, cluster-bootstrap, and
+reliability analyses are reproduced from stored outputs in
+\texttt{MiroFish\_App/result\_rerun} by \texttt{paired\_contrast\_ci.py},
+\texttt{judge\_cluster\_ci.py}, \texttt{seed\_reliability.py}, and
+\texttt{label\_agreement.py} without further API calls.
 
 \end{document}

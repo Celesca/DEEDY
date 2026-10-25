@@ -105,19 +105,19 @@ python run_reply_crawl.py tiktok
 
 ## After all results are in (Paweekorn)
 
-- [ ] Compare against the simulation. Run from `MiroFish_App/`, with one `--observed` per file:
+- [x] Compare against the simulation. Run from `MiroFish_App/`, with one `--observed` per file:
   ```bash
   python -m experiments.reply_tree_check \
     --observed "MK Buffet=../1_data-prep/crawl4ai-comments-query/output/replies/facebook_mk-buffet.jsonl" \
     --observed "Parameter Gelato=../1_data-prep/crawl4ai-comments-query/output/replies/tiktok_parameter-gelato.jsonl"
   ```
-- [ ] Focus on `reply_share` (fraction of comments that are replies) and `largest_cascade_share`. Depth is not directly comparable, because Facebook and TikTok cap how deep replies can nest.
-- [ ] Add the result to the paper in 1–2 sentences (it is already at the 6-page limit). Put details in the supplementary and the R2 rebuttal.
-- [ ] Add an ethics note: public posts only, no author identities stored, and an acknowledgment that scraping conflicts with the platforms' terms of service.
+- [x] Focus on `reply_share` (fraction of comments that are replies) and `largest_cascade_share`. Depth is not directly comparable, because Facebook and TikTok cap how deep replies can nest.
+- [x] Add the result to the paper in 1–2 sentences (it is already at the 6-page limit). Put details in the supplementary.
+- [x] Add an ethics note: public posts only, no author identities stored, and an acknowledgment that scraping conflicts with the platforms' terms of service.
 
 ## Other open items
 
 - [ ] Check with the venue whether it accepts supplementary material and whether references count toward the 6-page limit.
-- [ ] Put the actual prompt text into the supplementary (R1 item 3d).
-- [ ] (If there is room) Add seed reliability (ICC 0.65–0.92 in Exp. 4–5) from `MiroFish_App/result/seed_reliability.csv`.
-- [ ] Native-Thai human evaluation (R1 item 3e, if feasible).
+- [x] Put the actual prompt text into the supplementary: verified prompts in `docs/prompts.md`, linked from the supplementary.
+- [x] Add seed reliability: one sentence in the paper, full table in the supplementary (`MiroFish_App/result_rerun/seed_reliability.csv`).
+- [x] ~~Native-Thai human evaluation~~: skipped, no raters; noted as a limitation.

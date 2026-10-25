@@ -43,10 +43,9 @@ evidence from authentic
 consumer reactions, constructs a grounded simulated world, and combines
 language-model agents representing key opinion leaders (KOLs) with a scalable
 stochastic public population. The evaluation
-uses 4,985 comments from five Thai campaigns. Across five experiments, 1,300
+uses 5,000 comments from five Thai campaigns. Across five experiments, 1,300
 generation calls test grounding, Thai prompting, response models, social
-mechanisms, and message clarity. DeepSeek tracked authentic sentiment more
-closely than Qwen, and all agents under-produced negative reactions. A separate GLM-5.3-Flash judge evaluates 741
+mechanisms, and message clarity. A separate GLM-5.3-Flash judge evaluates 741
 real--synthetic comment pairs twice with reversed presentation order. Authentic
 comments were preferred in 59.3\% of judgments, although synthetic reactions
 received higher naturalness and campaign-relevance scores. The system therefore
@@ -332,8 +331,8 @@ does not make a simulated difference a real-world causal effect.
 
 The evaluation covers five Thai campaigns: Parameter Gelato, KFC Bucket Ware,
 MK Buffet, Walk/Run for Glasses by Top Charoen, and Thai Chuai Thai Plus. The
-corpus contains 4,985 unique authentic comments from 33 posts (1,000 crawled
-per campaign; 15 verbatim duplicates removed). Aggregate sentiment analyses were used only after generation. The
+corpus contains 5,000 authentic comments from 33 posts, with 1,000 comments per
+campaign. Aggregate sentiment analyses were used only after generation. The
 available crawl contained no reply links, so observed cascade correspondence
 could not be evaluated; network results are reported only as model
 sensitivity.
@@ -351,16 +350,9 @@ principal numeric results.
 Table~\ref{tab:campaign-packets} makes the Experiment~4--5 inputs and scoring
 boundary explicit. Agents received the scenario facts and stated
 uncertainties, but not the authentic sentiment proportions in the final
-column. GPT-6 Luna Decisions labeled every comment deterministically; the
-proportions, loaded only after generation, are a weak reference, not a human
-gold standard (the judge's labels differ by $\mathrm{JSD}=0.070$). Generated
-reactions carry their generator's own label. Scored
-experiments call the generators directly with a fixed scenario packet and
-persona panel (temperature 0.8, reasoning disabled), not the full
-GraphRAG/OASIS runtime; the public tier is exercised only in the
-non-generative sweep and the Experiment~3 baseline. The grounded,
-Thai-context, and per-generator arms of Experiments~1--3 are the same calls.
-Settings, prompts, and scripts are in the supplementary material.
+column. Those proportions were computed from real comments and loaded only
+after generation as a weak aggregate reference rather than a human gold
+standard.
 
 \begin{table*}[t]
 \caption{Frozen Experiment~4--5 campaign scenarios and authentic scoring-only
@@ -374,16 +366,16 @@ included in agent prompts.}
 Campaign & Scenario facts available to simulated agents & Reference \\
 \midrule
 Parameter Gelato & Premium six-flavour gelato launch at Siam Paragon; price,
-serving size, and availability left uncertain. & 0.460/0.364/0.176 \\
+serving size, and availability left uncertain. & 0.362/0.476/0.162 \\
 KFC Bucket Ware & Limited reusable container: THB~299 qualifying purchase plus
-THB~99 redemption; dates, branches, and stock conditional. & 0.232/0.439/0.330 \\
+THB~99 redemption; dates, branches, and stock conditional. & 0.049/0.309/0.642 \\
 MK Buffet & THB~299 net, 33 items, four refillable seafood items, and optional
-THB~59/129 upgrades; branch availability conditional. & 0.149/0.654/0.197 \\
+THB~59/129 upgrades; branch availability conditional. & 0.136/0.444/0.420 \\
 Top Charoen & Record a chosen walk/run distance and redeem eligible eyewear;
-tracking, entitlement, charges, stock, and fulfilment conditional. & 0.086/0.816/0.098 \\
+tracking, entitlement, charges, stock, and fulfilment conditional. & 0.050/0.700/0.250 \\
 Thai Chuai Thai Plus & Government 60/40 co-payment through Paotang G-Wallet;
 eligibility, allowance, merchants, dates, and exclusions follow official rules.
-& 0.348/0.098/0.554 \\
+& 0.175/0.275/0.550 \\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -392,7 +384,7 @@ eligibility, allowance, merchants, dates, and exclusions follow official rules.
 \caption{Experiments~1--3 over five campaigns and ten seeds. Mean JSD and
 generated negative/neutral/positive (N/Neu/P) shares are reported in separate
 columns. The aggregate reference is a diagnostic target, not an independent
-holdout; paired intervals are in Table~\ref{tab:paired-contrasts}.}
+holdout; no reported paired interval excluded zero.}
 \label{tab:exp13-results}
 \centering
 \scriptsize
@@ -403,18 +395,18 @@ Experiment & Condition & \multicolumn{2}{c}{DeepSeek} &
 \cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(l){7-8}
 & & JSD & N/Neu/P & JSD & N/Neu/P & JSD & N/Neu/P \\
 \midrule
-Exp. 1 & Grounded scenario & 0.2439 & .313/.359/.328 &
-0.3551 & .093/.537/.370 & -- & -- \\
-Exp. 1 & Ungrounded prompt & 0.2663 & .307/.325/.367 &
-0.2901 & .173/.490/.337 & -- & -- \\
-Exp. 2 & Thai-context prompt & 0.2439 & .313/.359/.328 &
-0.3551 & .093/.537/.370 & -- & -- \\
-Exp. 2 & Translated/unadapted & 0.2535 & .320/.320/.360 &
-0.2834 & .207/.422/.372 & -- & -- \\
-Exp. 2 & Normalized, no context & 0.2518 & .304/.304/.392 &
-0.2841 & .213/.438/.348 & -- & -- \\
-Exp. 3 & Response-model comparison & 0.2439 & .313/.359/.328 &
-0.3551 & .093/.537/.370 & 0.2768 & .322/.363/.315 \\
+Exp. 1 & Grounded scenario & 0.2572 & .313/.359/.328 &
+0.2859 & .093/.537/.370 & -- & -- \\
+Exp. 1 & Ungrounded prompt & 0.2635 & .307/.325/.367 &
+0.2388 & .173/.490/.337 & -- & -- \\
+Exp. 2 & Thai-context prompt & 0.2572 & .313/.359/.328 &
+0.2859 & .093/.537/.370 & -- & -- \\
+Exp. 2 & Translated/unadapted & 0.2604 & .320/.320/.360 &
+0.2523 & .207/.422/.372 & -- & -- \\
+Exp. 2 & Normalized, no context & 0.2460 & .304/.304/.392 &
+0.2548 & .213/.438/.348 & -- & -- \\
+Exp. 3 & Response-model comparison & 0.2572 & .313/.359/.328 &
+0.2859 & .093/.537/.370 & 0.2779 & .322/.363/.315 \\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -422,10 +414,10 @@ Exp. 3 & Response-model comparison & 0.2439 & .313/.359/.328 &
 Across Experiments~1--5, 1,300 generation calls completed. Experiments~4--5
 produced 6,400 agent records from 800 calls. Of these, 741 calls contained at
 least one visible reaction; 59 all-silence calls were retained in action-rate
-analysis but excluded from text comparison. DeepSeek was closer to the
-reference than Qwen (Experiment~3); grounding increased Qwen's divergence,
-and neither grounding nor Thai-context prompting clearly helped DeepSeek
-(Table~\ref{tab:paired-contrasts}). High Thai-character ratios were not interpreted as naturalness or
+analysis but excluded from text comparison. Experiment~1 did not establish a
+grounding advantage, Experiment~2 did not establish a Thai-context advantage,
+and Experiment~3 did not establish superiority of either LLM or the stochastic
+baseline. High Thai-character ratios were not interpreted as naturalness or
 cultural competence.
 
 \begin{table*}[t]
@@ -441,14 +433,14 @@ and ten seeds. Sentiment is N/Neu/P; visible action excludes silence.}
 Experiment & Generator & Condition & Runs & Sentiment JSD &
 Visible action & Sentiment N/Neu/P \\
 \midrule
-Exp. 4 & DeepSeek & Feed/network range & 300 & 0.3971--0.4178 &
+Exp. 4 & DeepSeek & Feed/network range & 300 & 0.2995--0.3233 &
 0.760--0.783 & .013/.590/.397 \\
-Exp. 4 & Qwen & Feed/network range & 300 & 0.4177--0.4310 &
+Exp. 4 & Qwen & Feed/network range & 300 & 0.3274--0.3432 &
 0.740--0.753 & .002/.654/.345 \\
-Exp. 5 & DeepSeek & Baseline & 50 & 0.4174 & 0.7775 & .010/.573/.418 \\
-Exp. 5 & DeepSeek & Clarity & 50 & 0.4019 & 0.8200 & .025/.570/.405 \\
-Exp. 5 & Qwen & Baseline & 50 & 0.4259 & 0.7450 & .000/.653/.348 \\
-Exp. 5 & Qwen & Clarity & 50 & 0.4149 & 0.7500 & .005/.665/.330 \\
+Exp. 5 & DeepSeek & Baseline & 50 & 0.3189 & 0.7775 & .010/.573/.418 \\
+Exp. 5 & DeepSeek & Clarity & 50 & 0.3114 & 0.8200 & .025/.570/.405 \\
+Exp. 5 & Qwen & Baseline & 50 & 0.3335 & 0.7450 & .000/.653/.348 \\
+Exp. 5 & Qwen & Clarity & 50 & 0.3349 & 0.7500 & .005/.665/.330 \\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -464,18 +456,18 @@ proxy. Sentiment is N/Neu/P; visible action excludes silence.}
 \toprule
 Generator & Feed/network & Runs & Sentiment JSD & Visible action & Sentiment N/Neu/P \\
 \midrule
-DeepSeek & Chronological/MR & 50 & 0.3991 & 0.7825 & .0200/.5700/.4100 \\
-DeepSeek & Chronological/PA & 50 & 0.4066 & 0.7800 & .0075/.6050/.3875 \\
-DeepSeek & Interest/MR      & 50 & 0.3971 & 0.7675 & .0225/.5800/.3975 \\
-DeepSeek & Interest/PA      & 50 & 0.4082 & 0.7750 & .0150/.5925/.3925 \\
-DeepSeek & Popularity/MR    & 50 & 0.4078 & 0.7825 & .0075/.5825/.4100 \\
-DeepSeek & Popularity/PA    & 50 & 0.4178 & 0.7600 & .0075/.6100/.3825 \\
-Qwen & Chronological/MR     & 50 & 0.4207 & 0.7450 & .0025/.6400/.3575 \\
-Qwen & Chronological/PA     & 50 & 0.4177 & 0.7450 & .0050/.6500/.3450 \\
-Qwen & Interest/MR          & 50 & 0.4212 & 0.7400 & .0000/.6625/.3375 \\
-Qwen & Interest/PA          & 50 & 0.4245 & 0.7400 & .0025/.6725/.3250 \\
-Qwen & Popularity/MR        & 50 & 0.4218 & 0.7475 & .0000/.6425/.3575 \\
-Qwen & Popularity/PA        & 50 & 0.4310 & 0.7525 & .0000/.6550/.3450 \\
+DeepSeek & Chronological/MR & 50 & 0.2995 & 0.7825 & .0200/.5700/.4100 \\
+DeepSeek & Chronological/PA & 50 & 0.3211 & 0.7800 & .0075/.6050/.3875 \\
+DeepSeek & Interest/MR      & 50 & 0.3159 & 0.7675 & .0225/.5800/.3975 \\
+DeepSeek & Interest/PA      & 50 & 0.3154 & 0.7750 & .0150/.5925/.3925 \\
+DeepSeek & Popularity/MR    & 50 & 0.3051 & 0.7825 & .0075/.5825/.4100 \\
+DeepSeek & Popularity/PA    & 50 & 0.3233 & 0.7600 & .0075/.6100/.3825 \\
+Qwen & Chronological/MR     & 50 & 0.3291 & 0.7450 & .0025/.6400/.3575 \\
+Qwen & Chronological/PA     & 50 & 0.3277 & 0.7450 & .0050/.6500/.3450 \\
+Qwen & Interest/MR          & 50 & 0.3389 & 0.7400 & .0000/.6625/.3375 \\
+Qwen & Interest/PA          & 50 & 0.3432 & 0.7400 & .0025/.6725/.3250 \\
+Qwen & Popularity/MR        & 50 & 0.3274 & 0.7475 & .0000/.6425/.3575 \\
+Qwen & Popularity/PA        & 50 & 0.3431 & 0.7525 & .0000/.6550/.3450 \\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -484,9 +476,9 @@ Experiment~4 changed LLM outputs only modestly across prompt-level
 feed/network descriptions and under-produced negative reactions.
 Table~\ref{tab:exp4-llm-detail} exposes the six conditions behind the ranges
 in Table~\ref{tab:exp45-results}. DeepSeek's lowest mean JSD occurred under the
-interest/matched-random description (0.3971), whereas Qwen's occurred
-under chronological/post-affiliation (0.4177). Negative share never exceeded 0.0225,
-despite authentic campaign references ranging from 0.086 to 0.460.
+chronological/matched-random description (0.2995), whereas Qwen's occurred
+under popularity/matched-random (0.3274). Negative share never exceeded 0.0225,
+despite authentic campaign references ranging from 0.049 to 0.362.
 
 \begin{table*}[!t]
 \caption{Experiment~4 non-generative social-mechanism sensitivity ($N=500$;
@@ -500,12 +492,12 @@ of agents.}
 \toprule
 Feed policy & Network assumption & Action rate & Reach & Sentiment N/Neu/P & JSD & Polarization & Largest cascade \\
 \midrule
-Chronological & Matched random & 0.970 & 0.997 & .250/.487/.263 & 0.116 & 0.238 & 0.264 \\
-Interest      & Matched random & 0.968 & 0.996 & .237/.502/.261 & 0.149 & 0.205 & 0.236 \\
-Popularity    & Matched random & 0.966 & 0.997 & .240/.522/.237 & 0.176 & 0.171 & 0.242 \\
-Chronological & Post-affiliation proxy & 0.399 & 0.460 & .246/.480/.274 & 0.133 & 0.243 & 0.158 \\
-Interest      & Post-affiliation proxy & 0.401 & 0.461 & .249/.491/.261 & 0.151 & 0.220 & 0.156 \\
-Popularity    & Post-affiliation proxy & 0.400 & 0.460 & .239/.492/.269 & 0.176 & 0.206 & 0.156 \\
+Chronological & Matched random & 0.968 & 0.997 & .148/.419/.433 & 0.077 & 0.172 & 0.251 \\
+Interest      & Matched random & 0.970 & 0.997 & .136/.432/.432 & 0.102 & 0.138 & 0.224 \\
+Popularity    & Matched random & 0.968 & 0.997 & .137/.436/.428 & 0.120 & 0.126 & 0.239 \\
+Chronological & Post-affiliation proxy & 0.402 & 0.463 & .144/.420/.436 & 0.082 & 0.169 & 0.159 \\
+Interest      & Post-affiliation proxy & 0.400 & 0.463 & .136/.421/.443 & 0.097 & 0.163 & 0.161 \\
+Popularity    & Post-affiliation proxy & 0.400 & 0.461 & .147/.412/.442 & 0.115 & 0.164 & 0.159 \\
 \bottomrule
 \end{tabular}
 \end{table*}
@@ -523,10 +515,11 @@ neither topology represents an observed Thai interaction network. These
 results are sensitivity bounds, not evidence that a platform used one of the
 tested mechanisms.
 
-For Experiment~5, clarity lowered JSD by 0.0155 for DeepSeek and 0.0110 for
-Qwen. Across 100 matched generator--campaign--seed pairs, the mean change was
-$-0.0132$ (95\% CI $-0.034$--$0.004$), so the direction is consistent but a
-message-clarity advantage is not established.
+For Experiment~5, clarity improved DeepSeek JSD by 0.0075 but worsened Qwen JSD
+by 0.0014. Across 100 matched generator--campaign--seed pairs, the
+clarity-minus-baseline change was $-0.0030$ (95\% empirical interval
+$-0.1888$--$0.1261$). The interval spans zero and does not establish a
+message-clarity advantage.
 
 The generative panels measure one-step agent decisions and reaction text under
 controlled scenario descriptions. They do not constitute a temporally ordered
@@ -537,39 +530,34 @@ full network trajectory.
 
 \begin{table*}[!t]
 \caption{Paired sentiment-JSD contrasts across Experiments~1--3 and 5.
-Unit spread is the empirical 2.5--97.5 percentile range of matched
-campaign--seed differences and describes run-to-run variation, not uncertainty
-in the mean. The 95\% CI of the mean is a two-stage cluster bootstrap
-(10,000 resamples of campaigns, then of seeds within campaigns). Lower JSD is
-better.}
+Intervals are empirical 2.5--97.5 percentiles over matched campaign--seed
+units. Lower JSD is better.}
 \label{tab:paired-contrasts}
 \centering
 \footnotesize
-\begin{tabular}{@{}lllrrr@{}}
+\begin{tabular}{@{}lllrr@{}}
 \toprule
-Experiment & Generator/comparison & Contrast (first minus second) & Mean & Unit spread & 95\% CI of mean \\
+Experiment & Generator/comparison & Contrast (first minus second) & Mean & 95\% interval \\
 \midrule
-Exp. 1 & DeepSeek & Grounded $-$ ungrounded & $-0.0224$ & [$-0.204$, 0.173] & [$-0.0662$, 0.0215] \\
-Exp. 1 & Qwen & Grounded $-$ ungrounded & 0.0650 & [$-0.286$, 0.345] & [0.0043, 0.1318] \\
-Exp. 2 & DeepSeek & Thai-context $-$ translated & $-0.0096$ & [$-0.140$, 0.148] & [$-0.0465$, 0.0282] \\
-Exp. 2 & Qwen & Thai-context $-$ translated & 0.0717 & [$-0.164$, 0.350] & [$-0.0136$, 0.1608] \\
-Exp. 3 & Cross-model & DeepSeek $-$ Qwen & $-0.1112$ & [$-0.418$, 0.134] & [$-0.2186$, $-0.0099$] \\
-Exp. 3 & Cross-tier & DeepSeek $-$ stochastic ABM & $-0.0330$ & [$-0.243$, 0.197] & [$-0.0697$, 0.0047] \\
-Exp. 3 & Cross-tier & Qwen $-$ stochastic ABM & 0.0783 & [$-0.185$, 0.467] & [$-0.0181$, 0.1874] \\
-Exp. 5 & Pooled generators & Clarity $-$ baseline & $-0.0132$ & [$-0.246$, 0.126] & [$-0.0341$, 0.0042] \\
+Exp. 1 & DeepSeek & Grounded $-$ ungrounded & $-0.0063$ & [$-0.1483$, 0.1756] \\
+Exp. 1 & Qwen & Grounded $-$ ungrounded & 0.0471 & [$-0.3313$, 0.3484] \\
+Exp. 2 & DeepSeek & Thai-context $-$ translated & $-0.0032$ & [$-0.1444$, 0.1344] \\
+Exp. 2 & Qwen & Thai-context $-$ translated & 0.0337 & [$-0.1988$, 0.3302] \\
+Exp. 3 & Cross-model & DeepSeek $-$ Qwen & $-0.0287$ & [$-0.3592$, 0.2179] \\
+Exp. 3 & Cross-tier & DeepSeek $-$ stochastic ABM & $-0.0207$ & [$-0.2341$, 0.1955] \\
+Exp. 3 & Cross-tier & Qwen $-$ stochastic ABM & 0.0081 & [$-0.3765$, 0.4340] \\
+Exp. 5 & Pooled generators & Clarity $-$ baseline & $-0.0030$ & [$-0.1888$, 0.1261] \\
 \bottomrule
 \end{tabular}
 \end{table*}
 
-Table~\ref{tab:paired-contrasts} separates run-to-run variation (unit
-spread, often beyond $\pm0.15$ JSD) from uncertainty in the mean effect.
-Two CIs exclude zero: DeepSeek was closer to the reference than Qwen, and
-grounding increased Qwen's divergence. The other contrasts are underpowered
-rather than null; with five campaigns, effects below about 0.03--0.10 JSD
-cannot be resolved.
+Table~\ref{tab:paired-contrasts} reports the paired uncertainty estimates that
+support these restrained conclusions. Differences are computed within matched
+campaign--seed units, so negative values favor the first-listed condition when
+lower JSD is better. Every interval crosses zero; small differences in sample
+means should therefore not be promoted to treatment or model effects.
 
 \subsection{Blinded LLM-as-a-Judge Evaluation}
-\label{sec:judge}
 
 \begin{table*}[!t]
 \caption{Blinded judge results over 741 real--synthetic pairs. Score gaps are
@@ -591,28 +579,21 @@ Unsupported-claim risk & 1.83 & 1.87 & 0.04 [$-0.06$, 0.14] \\
 \end{tabular}
 \end{table*}
 
-Of the 800 Experiment~4--5 calls, 741 produced at least one visible reaction;
-one reaction per call was chosen by a deterministic hash of the call key,
-independent of content. Each was paired with a distinct authentic comment
-drawn from a seeded shuffle of the same campaign's held-out comments.
-Matching is at campaign level only, not by post, platform, sentiment, or
-action. Identifiers were masked, and the judge saw only the campaign facts and
-two unlabeled texts. GLM-5.3-Flash (temperature 0, fixed seed) evaluated each
-pair twice with A/B order reversed (1,482 judgments), scoring Thai
-naturalness, campaign relevance, social-media plausibility, pragmatic/cultural
-fit, contextual specificity, and unsupported-claim risk on five-point scales,
-labeling sentiment, and choosing the more likely authentic text. The pair is
-the unit of analysis: its realism score is
-$r=(n_\mathrm{syn}+0.5\,n_\mathrm{tie})/2$ over both orientations, so an
-order-dependent pair contributes 0.5 rather than being discarded, and
-dimension scores are averaged over orientations. Reversal addresses position
-bias in LLM judges~\cite{shi2024judging}. Intervals are percentile bootstraps
-over pairs (2,000 resamples); resampling campaign--seed clusters ($n=50$) or
-whole campaigns ($n=5$) leaves every conclusion below unchanged.
+Each eligible synthetic reaction was paired with a distinct authentic comment
+from the same campaign. Direct identifiers and contact patterns were removed;
+the judge received only the campaign facts and two unlabeled texts. Each of
+the 741 pairs was evaluated twice with A/B order reversed, producing 1,482
+valid judgments. GLM-5.3-Flash scored Thai naturalness, campaign relevance,
+social-media plausibility, pragmatic/cultural fit, contextual specificity, and
+unsupported-claim risk on five-point scales. It also predicted sentiment and
+selected which text appeared more authentic. Pair reversal was used because
+LLM judges may exhibit presentation and position biases
+~\cite{shi2024judging}. Aggregate sentiment references were hidden until all
+judgments were complete.
 
 The authentic comment was preferred in 59.3\% of judgments, the synthetic
-reaction in 40.6\%, and a tie in 0.1\%. The mean synthetic-realism score is
-0.406 (95\% CI 0.374--0.438; 0.320--0.473 with campaign clusters), below the
+reaction in 40.6\%, and a tie in 0.1\%. Treating a tie as half a win gives a
+synthetic-realism score of 0.406 (bootstrap 95\% CI 0.374--0.438), below the
 0.5 indifference point. Reversed-order preference agreed for 83.5\% of pairs,
 while candidate A was selected in 55.9\% of non-ties, confirming measurable
 position sensitivity.
@@ -622,12 +603,13 @@ were rated more natural, relevant, culturally appropriate, and specific, yet
 authentic comments were more often selected as real. Social plausibility and
 unsupported-claim risk showed no clear difference. The judge-labeled sentiment
 distribution diverged less from the aggregate reference for authentic comments
-($\mathrm{JSD}=0.070$) than for synthetic reactions ($0.293$), reinforcing the
+($\mathrm{JSD}=0.077$) than for synthetic reactions ($0.215$), reinforcing the
 under-production of negative response.
 
 \begin{table*}[t]
-\caption{Blinded judge results by experiment and generator. Realism is
-synthetic preference plus half the tie share; gaps are synthetic minus real.}
+\caption{Blinded judge results by experiment and generator. Realism equals
+synthetic preference plus half the tie share. Score gaps are synthetic minus
+real; positive values favor the synthetic text.}
 \label{tab:judge-generator}
 \centering
 \footnotesize
@@ -649,19 +631,26 @@ indifference point than Qwen in both experiments, but this is a comparison
 under one judge rather than evidence of general model superiority. The unequal
 sample counts also matter: all-silence calls have no synthetic text to pair and
 are therefore excluded from the realism comparison while remaining in action-
-rate analysis.
+rate analysis. KFC was the only campaign with a synthetic-realism score
+slightly above 0.5, whereas Top Charoen had the largest authenticity gap.
+Campaign slices are diagnostic because sample eligibility and judge priors may
+differ.
 
 \subsection{Campaign-Level Results}
 
 Table~\ref{tab:campaign-results} reports all five campaign slices. No
 campaign's realism interval lay wholly above the 0.5 indifference point. KFC
 was closest to indifference, while Top Charoen was most readily distinguished
-from authentic discussion. Top Charoen nonetheless had the closest synthetic
-sentiment distribution (0.225), so distribution matching and comment-level
-realism measure different properties and should be reported together.
+from authentic discussion. Sentiment correspondence did
+not always move with authenticity: Top Charoen's synthetic sentiment
+distribution was close to the aggregate reference even though its generated
+comments were rarely preferred as real. Distribution matching and
+comment-level realism therefore measure different properties and should be
+reported together.
 
 \begin{table}[t]
-\caption{Campaign-level judge results. JSD is authentic/synthetic.}
+\caption{Campaign-level judge results. Realism equals synthetic preference plus
+half the tie share. JSD is shown as authentic/synthetic; lower is better.}
 \label{tab:campaign-results}
 \centering
 \scriptsize
@@ -669,11 +658,11 @@ realism measure different properties and should be reported together.
 \toprule
 Campaign & Pairs & Realism (95\% CI) & JSD (R/S) \\
 \midrule
-Parameter Gelato & 155 & 0.431 [0.363, 0.498] & 0.194/0.488 \\
-KFC Bucket Ware & 142 & 0.511 [0.440, 0.585] & 0.061/0.229 \\
-MK Buffet & 149 & 0.450 [0.376, 0.527] & 0.132/0.277 \\
-Top Charoen & 155 & 0.247 [0.182, 0.313] & 0.116/0.225 \\
-Thai Chuai Thai Plus & 140 & 0.404 [0.332, 0.475] & 0.204/0.577 \\
+Parameter Gelato & 155 & 0.431 [0.363, 0.498] & 0.181/0.428 \\
+KFC Bucket Ware & 142 & 0.511 [0.440, 0.585] & 0.288/0.274 \\
+MK Buffet & 149 & 0.450 [0.376, 0.527] & 0.123/0.220 \\
+Top Charoen & 155 & 0.247 [0.182, 0.313] & 0.068/0.049 \\
+Thai Chuai Thai Plus & 140 & 0.404 [0.332, 0.475] & 0.174/0.376 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -690,8 +679,11 @@ evaluates reactions to hypothetical framing, not a causal effect on consumers.
 The simulations are consequently most useful for scenario exploration and
 failure discovery.
 
-The KOL-tier panels and the public-tier sweep are not yet one end-to-end
-mixed-population trajectory. The IO tier remained disabled during real--synthetic correspondence because injected
+The hybrid architecture also clarifies the coverage of the present results.
+The generative Experiment~4--5 panels exercise the cognitive, KOL-like decision
+path, while the non-generative mechanism sweep exercises the scaled public
+tier; they are not yet one end-to-end mixed-population trajectory. The IO tier
+remained disabled during real--synthetic correspondence because injected
 coordination would change the estimand and contaminate comparison with organic
 comments. A proper IO experiment must pre-register injection share, timing,
 polarity, and amplification; preserve labels on every injected trace; and
@@ -702,8 +694,8 @@ not reported evidence of real astroturfing.
 The study has four principal limitations. First, manually selected public
 posts form a convenience sample rather than a representative Thai population.
 Second, missing reply edges prevent validation of propagation and cascade
-structure. Third, the sentiment reference is a single-model LLM annotation, cross-checked
-by the judge but not a human gold standard. Fourth, a single external LLM judge
+structure. Third, the sentiment reference is an aggregate weak annotation,
+not an independent human gold standard. Fourth, a single external LLM judge
 can share model priors with the generators and showed position sensitivity.
 Sanitization reduces but cannot eliminate privacy risk when authentic text is
 sent to an external service. Future evaluation should use a pre-registered

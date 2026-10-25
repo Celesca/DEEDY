@@ -513,7 +513,7 @@ def short_model(model: str) -> str:
     if model == PRIMARY_MODEL:
         return "DeepSeek V4 Flash 0731"
     if model == COMPARISON_MODEL:
-        return "Qwen3 8B"
+        return "Qwen3.5 Flash"
     return model
 
 
@@ -683,7 +683,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output", type=Path, default=Path("/app/result"))
     parser.add_argument("--seeds", type=int, default=10)
     parser.add_argument("--agents-per-call", type=int, default=8)
-    parser.add_argument("--max-tokens", type=int, default=2400)
+    parser.add_argument("--max-tokens", type=int, default=4096)
     parser.add_argument("--temperature", type=float, default=0.8)
     parser.add_argument("--concurrency", type=int, default=6)
     parser.add_argument("--retries", type=int, default=3)

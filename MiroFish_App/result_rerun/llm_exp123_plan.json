@@ -1,0 +1,38 @@
+{
+  "models": [
+    "deepseek/deepseek-v4-flash-0731",
+    "qwen/qwen3.5-flash-02-23"
+  ],
+  "conditions": [
+    "seed_only_thai_context",
+    "ungrounded",
+    "leaky_all_source",
+    "translated_unadapted",
+    "normalization_no_context"
+  ],
+  "campaigns": [
+    "KFC Bucket Ware",
+    "MK Buffet",
+    "Parameter Gelato",
+    "วิ่งแลกแว่น | Top Charoen",
+    "ไทยช่วยไทยพลัส"
+  ],
+  "seeds": 10,
+  "samples_per_call": 12,
+  "unique_calls": 500,
+  "expanded_experiment_rows_expected": 750,
+  "estimated_worst_case_cost_usd": 0.492170352,
+  "max_cost_usd": 5.0,
+  "credentials_present": true,
+  "pricing_per_token": {
+    "deepseek/deepseek-v4-flash-0731": {
+      "prompt": 4.22e-08,
+      "completion": 1.694e-07
+    },
+    "qwen/qwen3.5-flash-02-23": {
+      "prompt": 6.5e-08,
+      "completion": 2.6e-07
+    }
+  },
+  "leakage_guard": "Only leaky_all_source receives observed aggregate ratios/analysis; no raw comments or URLs are used."
+}

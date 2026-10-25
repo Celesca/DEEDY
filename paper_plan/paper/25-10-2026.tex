@@ -1,0 +1,723 @@
+\documentclass[conference]{IEEEtran}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage{tikz}
+\usepackage{url}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\usetikzlibrary{arrows.meta,fit,positioning,shapes.geometric}
+
+\definecolor{deedyred}{RGB}{177,52,52}
+\definecolor{deedyorange}{RGB}{196,111,21}
+\definecolor{deedyblue}{RGB}{42,96,153}
+\definecolor{deedygreen}{RGB}{48,126,91}
+\tikzset{
+    deedybox/.style={draw, rounded corners=2pt, align=center,
+        minimum height=8mm, inner sep=4pt, fill=white},
+    deedyarrow/.style={-{Latex[length=2mm]}, semithick},
+    deedydashed/.style={-{Latex[length=2mm]}, semithick, dashed}
+}
+
+\setlength{\textfloatsep}{9pt plus 2pt minus 2pt}
+\setlength{\dbltextfloatsep}{9pt plus 2pt minus 2pt}
+
+\title{DEEDY: Thai-Centric Hybrid Agent-Based Simulation and
+Leakage-Resistant Evaluation of Social-Media Campaigns}
+
+\author{\IEEEauthorblockN{Anonymous Author(s)}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This paper presents DEEDY (Digital Environment for Emergent Dynamics and
+Yield), a Thai-centric hybrid agent-based framework for social-media campaign
+simulation and leakage-resistant evaluation. DEEDY separates factual campaign
+evidence from authentic
+consumer reactions, constructs a grounded simulated world, and combines
+language-model agents representing key opinion leaders (KOLs) with a scalable
+stochastic public population. The evaluation
+uses 4,985 comments from five Thai campaigns. Across five experiments, 1,300
+generation calls test grounding, Thai prompting, response models, social
+mechanisms, and message clarity. No paired contrast was resolved under a
+campaign-cluster bootstrap, and all agents under-produced negative reactions. A
+separate GLM-5.3-Flash judge evaluates 800 real--synthetic comment pairs twice
+with reversed presentation order. Synthetic reactions were chosen as authentic
+in 68.3\% of judgments and scored higher on every quality dimension, so an LLM
+judge rewards polish rather than certifying realism. The system therefore
+demonstrates an auditable workflow and useful sensitivity analysis, but not
+behavioral fidelity, campaign effectiveness, or deterministic forecasting.
+\end{abstract}
+
+\begin{IEEEkeywords}
+LLM agents, social-media marketing, campaign analysis, social simulation, Thai
+NLP, hybrid agent-based modeling, key opinion leaders, information operations
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+Social-media campaigns develop through exposure, reply, sharing, and
+recommendation rather than through isolated comments. Sentiment counts describe
+a snapshot but not the interaction process that produces it. Agent-based
+modeling (ABM) provides a bottom-up representation of local decisions and their
+collective effects~\cite{macal2010tutorial}; LLM agents add context-dependent
+language, memory, and open-ended actions
+~\cite{park2023generative}.
+
+DEEDY adapts the MiroFish/OASIS simulation workflow
+~\cite{mirofish2026,yang2024oasis} to campaign analysis. It builds audience
+actors from approved campaign evidence, simulates exposure and social actions,
+and compares the resulting discourse with authentic reactions that were hidden
+during generation. Counterfactual differences are treated as hypotheses, not
+predictions of a specific person or the Thai market.
+
+Thai campaigns require more than prompt translation. Informal comments mix Thai
+and English, emoji, non-standard spelling, sarcasm, indirect disagreement, and
+culturally specific politeness. Thai resources have improved
+~\cite{arreerard2022survey,lowphansirikul2021wangchanberta,
+pipatanakul2024typhoon2}, but linguistic form
+does not guarantee cultural competence~\cite{kim2025thaicli}. Moreover,
+plausible generated text does not prove behavioral fidelity
+~\cite{argyle2023out,schwager2026conditioned}. DEEDY
+therefore separates construction evidence from evaluation reactions and
+reports uncertainty across repeated conditions.
+
+Our contributions are threefold:
+\begin{itemize}
+    \item a provenance-preserving Thai campaign corpus and evidence split;
+    \item a grounded hybrid simulation with configurable exposure, memory, and
+    Thai-language action generation; and
+    \item a leakage-resistant evaluation combining distributional metrics,
+    reversed-order LLM judging, and planned native-Thai review.
+\end{itemize}
+
+\section{Related Work}
+
+Generative Agents introduced memory, reflection, and planning for believable
+behavior~\cite{park2023generative}; $S^3$ and OASIS extended this idea to
+networked social environments and multiple online actions
+~\cite{gao2023s3,yang2024oasis}. MiroFish connects a
+reality seed to graph-grounded personas, social simulation, and report
+generation~\cite{mirofish2026}. DEEDY adapts this workflow to Thai campaign
+analysis and adds an explicit separation between evidence used to construct a
+scenario and evidence used to evaluate it.
+
+This separation is important because plausible language is not equivalent to
+behavioral validity. Algorithmic fidelity compares generated and human
+population distributions~\cite{argyle2023out}, while conditioned-comment
+prediction directly compares generated and authentic responses to the same
+stimulus~\cite{schwager2026conditioned}. Generative ABMs should therefore be
+validated incrementally before counterfactual claims are made
+~\cite{cross2025validating}.
+
+Thai social-media analysis adds informal spelling, code-mixing, emoji,
+sarcasm, indirect stance, and culturally specific politeness. Thai NLP tools
+and pretrained models provide useful linguistic infrastructure
+~\cite{arreerard2022survey,lowphansirikul2021wangchanberta,
+pipatanakul2024typhoon2}, but cultural knowledge
+remains a separate capability~\cite{kim2025thaicli}. Conversation context is
+also necessary because sarcasm can reverse literal polarity
+~\cite{hazarika2018cascade}. These findings motivate evaluation of naturalness,
+cultural fit, stance, and authenticity rather than sentiment alone.
+
+\section{DEEDY System Architecture and Workflow}
+
+\begin{figure*}[t]
+    \centering
+    \resizebox{0.98\textwidth}{!}{%
+    \begin{tikzpicture}[font=\footnotesize]
+        \node[deedybox, text width=22mm, inner sep=2.5pt] (source) at (-5.6,2.3)
+            {Campaign brief and\\public social posts};
+        \node[deedybox, text width=22mm, inner sep=2.5pt] (corpus) at (-2.8,2.3)
+            {Collection, normalization,\\and provenance};
+        \node[deedybox, text width=22mm, inner sep=2.5pt] (split) at (0,2.3)
+            {Frozen split\\$S_e$ for simulation; $G_e$ held out};
+
+        \node[deedybox, text width=22mm, inner sep=2.5pt] (scenario) at (0,0.65)
+            {Scenario evidence $S_e$\\facts and approved context};
+        \node[deedybox, text width=22mm, inner sep=2.5pt] (graph) at (2.8,0.65)
+            {Graph-grounded world\\actors and environment};
+        \node[deedybox, text width=22mm, inner sep=2.5pt] (agents) at (5.6,0.65)
+            {Hybrid ABM\\KOLs, public, and\\labeled IO actors};
+        \node[deedybox, text width=22mm, inner sep=2.5pt] (social) at (8.4,0.65)
+            {Exposure, memory,\\and social actions};
+        \node[deedybox, text width=22mm, inner sep=2.5pt] (report) at (11.2,0.65)
+            {Simulation traces and\\campaign report};
+
+        \node[deedybox, text width=24mm, inner sep=2.5pt] (pair) at (11.2,-1.05)
+            {Pair report outputs\\with held-out $G_e$};
+        \node[deedybox, text width=24mm, inner sep=2.5pt] (judge) at (8.2,-1.05)
+            {Blinded reversed-order\\LLM judge};
+        \node[deedybox, text width=24mm, inner sep=2.5pt] (metrics) at (5.2,-1.05)
+            {Metrics, uncertainty,\\and human review};
+
+        \draw[deedyarrow] (source) -- (corpus);
+        \draw[deedyarrow] (corpus) -- (split);
+        \draw[deedyarrow] (split) -- (scenario);
+        \draw[deedyarrow] (scenario) -- (graph);
+        \draw[deedyarrow] (graph) -- (agents);
+        \draw[deedyarrow] (agents) -- (social);
+        \draw[deedyarrow] (social) -- (report);
+        \draw[deedyarrow] (report) -- (pair);
+        \draw[deedyarrow] (pair) -- (judge);
+        \draw[deedyarrow] (judge) -- (metrics);
+
+        \node[draw=deedyred, rounded corners=4pt,
+            fit=(source)(corpus)(split), inner sep=4pt,
+            label={[text=deedyred,font=\bfseries\footnotesize]above:Data preparation}] {};
+        \node[draw=deedyorange, rounded corners=4pt,
+            fit=(scenario)(graph)(agents)(social)(report), inner sep=4pt,
+            label={[text=deedyorange,font=\bfseries\footnotesize]above:DEEDY Simulation Core}] {};
+        \node[draw=deedyblue, rounded corners=4pt,
+            fit=(pair)(judge)(metrics), inner sep=4pt,
+            label={[text=deedyblue,font=\bfseries\footnotesize]below:Leakage-resistant validation}] {};
+    \end{tikzpicture}%
+    }
+    \caption{DEEDY architecture and executed evaluation workflow. Campaign
+    facts construct the simulated world, while authentic reactions remain
+    hidden until the simulation report is paired and scored.}
+    \label{fig:deedy-architecture}
+\end{figure*}
+
+\subsection{Evidence Preparation}
+
+Public campaign posts and comments are collected from Facebook, Instagram,
+and TikTok through recorded queries. Text is
+preserved with emoji, Thai--English code-mixing, repeated characters, and
+thread cues because these may carry pragmatic meaning. Direct identifiers are
+removed from research views, while campaign, platform, post, time, and
+collection provenance are retained. The resulting corpus is not treated as a
+random sample of Thai consumers: platform visibility, ranking, moderation,
+deletion, and source selection can affect which comments are observable.
+
+For campaign $e$, evidence is partitioned before generation as
+\begin{equation}
+    D_e=S_e\;\dot\cup\;G_e,
+\end{equation}
+where $S_e$ contains only facts and context permitted to construct the
+scenario, and $G_e$ contains authentic reactions reserved for evaluation.
+Comments, their summaries, and derived sentiment proportions from $G_e$ are
+not supplied to agents. This design prevents the simulator from repeating the
+answers against which it will later be scored.
+
+\subsection{DEEDY Simulation Core}
+
+Figure~\ref{fig:deedy-architecture} presents the conceptual architecture. The
+deployed component is the \emph{DEEDY Simulation Core}. It executes five
+steps: (1) scenario construction, (2) actor and environment initialization,
+(3) hybrid-agent decision making, (4) exposure and network propagation, and
+(5) trace aggregation and report generation. The architecture belongs to the
+DEEDY application; external simulation systems are discussed only as prior
+work and implementation foundations.
+
+\subsubsection{Scenario, Actors, and Memory}
+
+Campaign facts are organized as entities, relations, and retrievable scenario
+memories. This graph-grounding step is retained because an agent must recover
+the correct product, campaign condition, creator, and prior event when deciding
+how to react; it is not used to inject authentic evaluation comments. Audience
+roles are sampled with interests, prior attitude, activity, language register,
+Thai--English mixing, and uncertainty. Evidence-backed attributes remain
+separate from sampled attributes, and unsupported details remain assumptions.
+The environment defines the platform action space, time step, feed capacity,
+and exposure policy.
+
+Each cognitive agent maintains short-term interaction memory and longer-term
+scenario memory. At a simulation step, the agent retrieves relevant facts,
+observes a bounded feed and recent interaction context, updates its private
+stance, and selects like, share, comment, reply, or silence. Thai generation
+preserves code-mixing and uncertainty without forcing dialect caricatures.
+Thread context is available for replies because Thai stance and sarcasm may
+depend on earlier turns~\cite{hazarika2018cascade}.
+
+\begin{figure}[!ht]
+    \centering
+    \resizebox{0.94\columnwidth}{!}{%
+    \begin{tikzpicture}[font=\scriptsize,
+        stage/.style={deedybox, text width=26mm, minimum height=6mm,
+            inner sep=2pt, fill=deedyblue!7},
+        event/.style={deedybox, text width=32mm, minimum height=6mm,
+            inner sep=2pt, fill=deedyorange!9},
+        outcome/.style={deedybox, text width=24mm, minimum height=6mm,
+            inner sep=2pt, fill=deedyblue!7},
+        decision/.style={diamond, draw, aspect=1.7, align=center,
+            minimum width=18mm, minimum height=9mm, inner sep=1pt,
+            fill=deedygreen!10}]
+        \node[stage] (init) at (0,0)
+            {Agent initialization};
+        \node[event] (inject) at (0,-0.75)
+            {Campaign / KOL / labeled IO\\exposure};
+        \node[stage] (feed) at (0,-1.5)
+            {Hybrid feed evaluation};
+        \node[decision] (act) at (0,-2.45) {Visible\\action?};
+        \node[outcome] (engage) at (-2.45,-2.45)
+            {Public engagement};
+        \node[outcome] (silent) at (2.45,-2.45)
+            {Silent shift / ignore};
+        \node[stage, text width=34mm] (next) at (0,-3.45)
+            {Record state and advance to next tick};
+
+        \draw[deedyarrow] (init) -- (inject);
+        \draw[deedyarrow] (inject) -- (feed);
+        \draw[deedyarrow] (feed) -- (act);
+        \draw[deedyarrow] (act.west) -- node[above] {engage} (engage.east);
+        \draw[deedyarrow] (act.east) -- node[above] {silence} (silent.west);
+        \draw[deedyarrow] (engage.south) |- (next.west);
+        \draw[deedyarrow] (silent.south) |- (next.east);
+    \end{tikzpicture}%
+    }
+    \caption{Per-agent Hybrid ABM decision cycle. Engagement produces a
+    visible social action; silence still records a private state transition
+    before the next feed tick.}
+    \label{fig:hybrid-cycle}
+\end{figure}
+
+\subsubsection{Hybrid Agent-Based Modeling (Hybrid ABM)}
+
+DEEDY partitions the simulated population as
+$\mathcal{A}=\mathcal{K}\,\dot\cup\,\mathcal{P}\,\dot\cup\,\mathcal{I}$.
+The cognitive KOL tier $\mathcal{K}$ contains a small configurable set of
+influential or analytically important actors. These agents retrieve relevant
+memories, observe a bounded feed, update private stance, and generate a
+context-aware Thai action or remain silent. They represent key opinion-leader
+roles inside the scenario, not claims about the behavior of named real people.
+
+The public tier $\mathcal{P}$ is larger and stochastic. Each public agent
+retains an audience profile, prior attitude, exposure history, and network
+position, but uses a probabilistic response rule to preserve population scale.
+For an exposed public agent $i$ at time $t$,
+\begin{equation}
+ \Pr(a_{i,t}\!\ne\!\varnothing)=\sigma(\beta_0+\beta_b b_i+
+ \boldsymbol{\beta}_d^\top\mathbf d_i+\beta_s s_{t-1}+\beta_x x_{i,t}).
+\end{equation}
+Here $b_i$ is prior attitude, $\mathbf d_i$ contains sampled audience
+attributes, $s_{t-1}$ is the preceding social signal, and $x_{i,t}$ summarizes
+exposure and neighbors. A categorical draw then selects like, share, comment,
+reply, or silence. Tier-specific results are retained so KOL output is not
+silently treated as public opinion.
+
+The optional astroturfing and information-operations (IO) tier $\mathcal{I}$
+injects a pre-registered proportion of coordinated positive promotion or
+negative attack. Every injected actor and action is labeled and reported
+separately from organic KOL and public activity. This tier supports
+counterfactual robustness testing as injection rate, timing, message
+consistency, and amplification vary; it is not a detector of real accounts and
+does not assert that authentic Thai users follow coordinated actors.
+
+Initial exposure can be chronological, interest-based, popularity-based,
+For-You-Page seeding, or direct KOL injection. Later shares propagate through
+the configured network. Feed rules, KOL selection, graph topology, and IO
+prevalence are experimental assumptions rather than reconstructions of a
+platform's proprietary recommender.
+
+\subsubsection{Outputs and Validation Path}
+
+Every output connects an action to its actor, exposure, retrieved evidence,
+parent action, and simulated time. The simulation report summarizes sentiment,
+stance, narratives, reach, engagement, influential actors, and disagreement
+across repeated runs. Separately, visible generated reactions are paired with
+same-campaign authentic comments from $G_e$ for blinded evaluation. Aggregate
+reference distributions are loaded only after generation and judging. This
+traceable separation supports error analysis and counterfactual comparison but
+does not make a simulated difference a real-world causal effect.
+
+\section{Evaluation and Experimental Results}
+
+\subsection{Data and Experimental Design}
+
+The evaluation covers five Thai campaigns: Parameter Gelato, KFC Bucket Ware,
+MK Buffet, Walk/Run for Glasses by Top Charoen, and Thai Chuai Thai Plus. The
+corpus contains 4,985 unique authentic comments from 33 posts (1,000 crawled
+per campaign; 15 verbatim duplicates removed). Aggregate sentiment analyses were used only after generation. That
+crawl had no reply links, so the 32 Facebook and TikTok posts were recrawled
+with reply structure (12,086 unique comments). Collection used public posts
+viewed through logged-in accounts, stored no author identities, and may
+conflict with platform terms; only aggregate structure is reported.
+
+Experiments~1--3 test grounding, Thai prompting, and the response model.
+Experiment~4 varies feed and network assumptions and generates agent reactions.
+Experiment~5 compares a baseline campaign packet with a clarity frame that
+makes conditions and uncertainties more explicit. Ten random seeds are used
+per campaign-condition combination. Jensen--Shannon distance (JSD) measures
+sentiment-distribution divergence, while text quality is assessed with
+diversity, semantic correspondence~\cite{zhang2020bertscore}, and blinded
+judgment. Tables~\ref{tab:exp13-results} and~\ref{tab:exp45-results} report the
+principal numeric results.
+
+Table~\ref{tab:campaign-packets} makes the Experiment~4--5 inputs and scoring
+boundary explicit. Agents received the scenario facts and stated
+uncertainties, but not the authentic sentiment proportions in the final
+column. GPT-6 Luna Decisions labeled every comment deterministically; the
+proportions, loaded only after generation, are a weak reference, not a human
+gold standard (the judge agrees with $\kappa=0.73$, $n=690$). Generated
+reactions carry their generator's own label. Scored
+experiments call the generators directly with a fixed scenario packet and
+persona panel (temperature 0.8, reasoning disabled), not the full
+GraphRAG/OASIS runtime; the public tier is exercised only in the
+non-generative sweep and the Experiment~3 baseline. The grounded,
+Thai-context, and per-generator arms of Experiments~1--3 are the same calls.
+The generators are DeepSeek-V4-Flash and Qwen3.5-Flash (``Qwen''), which
+replaced the retired Qwen3-8B. Settings, prompts, and scripts are in the
+supplementary material and at \url{https://github.com/Celesca/DEEDY}.
+
+\begin{table*}[t]
+\caption{Frozen Experiment~4--5 campaign scenarios and authentic scoring-only
+sentiment references. Values are negative/neutral/positive shares and were not
+included in agent prompts.}
+\label{tab:campaign-packets}
+\centering
+\scriptsize
+\begin{tabular}{@{}p{0.15\textwidth}p{0.60\textwidth}p{0.15\textwidth}@{}}
+\toprule
+Campaign & Scenario facts available to simulated agents & Reference \\
+\midrule
+Parameter Gelato & Premium six-flavour gelato launch at Siam Paragon; price,
+serving size, and availability left uncertain. & 0.460/0.364/0.176 \\
+KFC Bucket Ware & Limited reusable container: THB~299 qualifying purchase plus
+THB~99 redemption; dates, branches, and stock conditional. & 0.232/0.439/0.330 \\
+MK Buffet & THB~299 net, 33 items, four refillable seafood items, and optional
+THB~59/129 upgrades; branch availability conditional. & 0.149/0.654/0.197 \\
+Top Charoen & Record a chosen walk/run distance and redeem eligible eyewear;
+tracking, entitlement, charges, stock, and fulfilment conditional. & 0.086/0.816/0.098 \\
+Thai Chuai Thai Plus & Government 60/40 co-payment through Paotang G-Wallet;
+eligibility, allowance, merchants, dates, and exclusions follow official rules.
+& 0.348/0.098/0.554 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[t]
+\caption{Experiments~1--3 over five campaigns and ten seeds. Mean JSD and
+generated negative/neutral/positive (N/Neu/P) shares are reported in separate
+columns. The aggregate reference is a diagnostic target, not an independent
+holdout; paired intervals are in Table~\ref{tab:paired-contrasts}.}
+\label{tab:exp13-results}
+\centering
+\scriptsize
+\begin{tabular}{@{}llrcrcrc@{}}
+\toprule
+Experiment & Condition & \multicolumn{2}{c}{DeepSeek} &
+\multicolumn{2}{c}{Qwen} & \multicolumn{2}{c}{Stochastic ABM} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(l){7-8}
+& & JSD & N/Neu/P & JSD & N/Neu/P & JSD & N/Neu/P \\
+\midrule
+Exp. 1 & Grounded scenario & 0.2439 & .313/.359/.328 &
+0.2464 & .227/.421/.352 & -- & -- \\
+Exp. 1 & Ungrounded prompt & 0.2663 & .307/.325/.367 &
+0.2335 & .255/.417/.327 & -- & -- \\
+Exp. 2 & Thai-context prompt & 0.2439 & .313/.359/.328 &
+0.2464 & .227/.421/.352 & -- & -- \\
+Exp. 2 & Translated/unadapted & 0.2535 & .320/.320/.360 &
+0.2491 & .297/.368/.335 & -- & -- \\
+Exp. 2 & Normalized, no context & 0.2518 & .304/.304/.392 &
+0.2642 & .270/.332/.397 & -- & -- \\
+Exp. 3 & Response-model comparison & 0.2439 & .313/.359/.328 &
+0.2464 & .227/.421/.352 & 0.2768 & .322/.363/.315 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Across Experiments~1--5, 1,300 generation calls completed. Experiments~4--5
+produced 6,400 agent records from 800 calls, each with at least one visible
+reaction. The two generators were equally close to the reference
+(Experiment~3), and neither grounding nor Thai-context prompting clearly
+helped either generator (Table~\ref{tab:paired-contrasts}). Seed reliability was moderate to good: ICC(1) of JSD over
+campaigns was 0.49--0.88 for the LLM arms and 0.56 for the stochastic ABM
+(supplementary material).
+
+\begin{table*}[t]
+\caption{Experiments~4--5 LLM reaction results. Experiment~4 JSD and action
+entries are ranges over six feed/network descriptions, while its sentiment
+shares are means over those conditions. Experiment~5 averages five campaigns
+and ten seeds. Sentiment is N/Neu/P; visible action excludes silence.}
+\label{tab:exp45-results}
+\centering
+\footnotesize
+\begin{tabular}{@{}llllrrl@{}}
+\toprule
+Experiment & Generator & Condition & Runs & Sentiment JSD &
+Visible action & Sentiment N/Neu/P \\
+\midrule
+Exp. 4 & DeepSeek & Feed/network range & 300 & 0.3894--0.4193 &
+0.755--0.773 & .012/.595/.394 \\
+Exp. 4 & Qwen & Feed/network range & 300 & 0.3359--0.3771 &
+0.748--0.798 & .062/.525/.414 \\
+Exp. 5 & DeepSeek & Baseline & 50 & 0.4074 & 0.7650 & .015/.600/.385 \\
+Exp. 5 & DeepSeek & Clarity & 50 & 0.3883 & 0.8025 & .020/.585/.395 \\
+Exp. 5 & Qwen & Baseline & 50 & 0.3502 & 0.7950 & .065/.535/.400 \\
+Exp. 5 & Qwen & Clarity & 50 & 0.3921 & 0.8000 & .045/.523/.433 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table*}[!t]
+\caption{Experiment~4 LLM cognitive-agent sensitivity. Each row averages five
+campaigns and ten seeds. MR denotes matched random and PA the post-affiliation
+proxy. Sentiment is N/Neu/P; visible action excludes silence.}
+\label{tab:exp4-llm-detail}
+\centering
+\footnotesize
+\begin{tabular}{@{}llrrrl@{}}
+\toprule
+Generator & Feed/network & Runs & Sentiment JSD & Visible action & Sentiment N/Neu/P \\
+\midrule
+DeepSeek & Chronological/MR & 50 & 0.4169 & 0.7725 & .0075/.5875/.4050 \\
+DeepSeek & Chronological/PA & 50 & 0.3894 & 0.7650 & .0225/.5825/.3950 \\
+DeepSeek & Interest/MR      & 50 & 0.4158 & 0.7725 & .0100/.5900/.4000 \\
+DeepSeek & Interest/PA      & 50 & 0.4193 & 0.7550 & .0025/.6025/.3950 \\
+DeepSeek & Popularity/MR    & 50 & 0.4079 & 0.7600 & .0150/.6025/.3825 \\
+DeepSeek & Popularity/PA    & 50 & 0.4181 & 0.7650 & .0125/.6025/.3850 \\
+Qwen & Chronological/MR     & 50 & 0.3382 & 0.7475 & .0650/.5400/.3950 \\
+Qwen & Chronological/PA     & 50 & 0.3449 & 0.7775 & .0675/.5275/.4050 \\
+Qwen & Interest/MR          & 50 & 0.3359 & 0.7775 & .0725/.5300/.3975 \\
+Qwen & Interest/PA          & 50 & 0.3671 & 0.7975 & .0625/.5100/.4275 \\
+Qwen & Popularity/MR        & 50 & 0.3771 & 0.7800 & .0425/.5275/.4300 \\
+Qwen & Popularity/PA        & 50 & 0.3662 & 0.7850 & .0600/.5125/.4275 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Experiment~4 changed LLM outputs only modestly across prompt-level
+feed/network descriptions and under-produced negative reactions.
+Table~\ref{tab:exp4-llm-detail} exposes the six conditions behind the ranges
+in Table~\ref{tab:exp45-results}. DeepSeek's lowest mean JSD occurred under the
+chronological/post-affiliation description (0.3894), whereas Qwen's occurred
+under interest/matched-random (0.3359). Qwen produced more negative reactions
+than DeepSeek, but negative share never exceeded 0.0725, despite authentic
+campaign references ranging from 0.086 to 0.460.
+
+\begin{table*}[!t]
+\caption{Experiment~4 non-generative social-mechanism sensitivity ($N=500$;
+means over five campaigns and ten seeds). Sentiment is N/Neu/P. JSD is a
+diagnostic comparison with the aggregate reference; cascade size is a fraction
+of agents.}
+\label{tab:mechanism}
+\centering
+\footnotesize
+\begin{tabular}{@{}llrrlrrr@{}}
+\toprule
+Feed policy & Network assumption & Action rate & Reach & Sentiment N/Neu/P & JSD & Polarization & Largest cascade \\
+\midrule
+Chronological & Matched random & 0.970 & 0.997 & .250/.487/.263 & 0.116 & 0.238 & 0.264 \\
+Interest      & Matched random & 0.968 & 0.996 & .237/.502/.261 & 0.149 & 0.205 & 0.236 \\
+Popularity    & Matched random & 0.966 & 0.997 & .240/.522/.237 & 0.176 & 0.171 & 0.242 \\
+Chronological & Post-affiliation proxy & 0.399 & 0.460 & .246/.480/.274 & 0.133 & 0.243 & 0.158 \\
+Interest      & Post-affiliation proxy & 0.401 & 0.461 & .249/.491/.261 & 0.151 & 0.220 & 0.156 \\
+Popularity    & Post-affiliation proxy & 0.400 & 0.460 & .239/.492/.269 & 0.176 & 0.206 & 0.156 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+To isolate the social mechanism from language generation, a separate sweep
+used 500 public agents under each feed--network combination.
+Table~\ref{tab:mechanism} shows that the graph assumption changed participation
+and diffusion much more than the ranking policy: the matched-random graph
+reached almost the entire population, whereas the post-affiliation proxy
+reached less than half.
+
+Ranking changed JSD and polarization within each graph, but did not overcome
+the reach gap between graphs. The observed reply trees were flat and
+fragmented: the largest thread held 1--8\% of a post's comments and 10--38\%
+of comments were replies, whereas the simulated cascades placed 11--42\% of
+engaged agents in one cascade about eight levels deep. Neither topology
+reproduces observed Thai threads; the simulator over-concentrates diffusion,
+so these results are sensitivity bounds.
+
+For Experiment~5, clarity lowered JSD by 0.0191 for DeepSeek but raised it by
+0.0419 for Qwen. Across 100 matched generator--campaign--seed pairs, the mean
+change was $+0.0114$ (95\% CI $-0.031$--$0.059$), so a message-clarity
+advantage is not established.
+
+The generative panels measure one-step decisions and reaction text, not a
+reply cascade, so comment-level realism does not validate network trajectories.
+
+\begin{table*}[!t]
+\caption{Paired sentiment-JSD contrasts across Experiments~1--3 and 5.
+Unit spread is the empirical 2.5--97.5 percentile range of matched
+campaign--seed differences and describes run-to-run variation, not uncertainty
+in the mean. The 95\% CI of the mean is a two-stage cluster bootstrap
+(10,000 resamples of campaigns, then of seeds within campaigns). Lower JSD is
+better.}
+\label{tab:paired-contrasts}
+\centering
+\footnotesize
+\begin{tabular}{@{}lllrrr@{}}
+\toprule
+Experiment & Generator/comparison & Contrast (first minus second) & Mean & Unit spread & 95\% CI of mean \\
+\midrule
+Exp. 1 & DeepSeek & Grounded $-$ ungrounded & $-0.0224$ & [$-0.204$, 0.173] & [$-0.0662$, 0.0215] \\
+Exp. 1 & Qwen & Grounded $-$ ungrounded & 0.0129 & [$-0.196$, 0.230] & [$-0.0192$, 0.0471] \\
+Exp. 2 & DeepSeek & Thai-context $-$ translated & $-0.0096$ & [$-0.140$, 0.148] & [$-0.0465$, 0.0282] \\
+Exp. 2 & Qwen & Thai-context $-$ translated & $-0.0027$ & [$-0.212$, 0.199] & [$-0.0493$, 0.0418] \\
+Exp. 3 & Cross-model & DeepSeek $-$ Qwen & $-0.0025$ & [$-0.188$, 0.181] & [$-0.0525$, 0.0452] \\
+Exp. 3 & Cross-tier & DeepSeek $-$ stochastic ABM & $-0.0330$ & [$-0.243$, 0.197] & [$-0.0697$, 0.0047] \\
+Exp. 3 & Cross-tier & Qwen $-$ stochastic ABM & $-0.0305$ & [$-0.231$, 0.190] & [$-0.0791$, 0.0243] \\
+Exp. 5 & Pooled generators & Clarity $-$ baseline & 0.0114 & [$-0.216$, 0.257] & [$-0.0309$, 0.0594] \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:paired-contrasts} separates run-to-run variation (unit
+spread, often beyond $\pm0.15$ JSD) from uncertainty in the mean effect.
+No CI excludes zero. The contrasts are underpowered rather than null; with
+five campaigns, effects below about 0.03--0.05 JSD cannot be resolved. With
+the originally planned Qwen3-8B, the cross-model and Qwen grounding contrasts
+did exclude zero, so they depend on the comparator rather than on DEEDY.
+
+\subsection{Blinded LLM-as-a-Judge Evaluation}
+\label{sec:judge}
+
+\begin{table*}[!t]
+\caption{Blinded judge results over 800 real--synthetic pairs. Score gaps are
+synthetic minus real; risk is the only dimension where higher is worse.}
+\label{tab:judge-results}
+\centering
+\footnotesize
+\begin{tabular}{@{\extracolsep{8mm}}lrrr@{}}
+\toprule
+Dimension & Real & Synthetic & Gap (95\% CI) \\
+\midrule
+Thai naturalness & 3.86 & 4.51 & 0.65 [0.53, 0.78] \\
+Campaign relevance & 2.73 & 4.77 & 2.04 [1.92, 2.15] \\
+Social plausibility & 3.81 & 4.35 & 0.54 [0.42, 0.66] \\
+Cultural fit & 3.67 & 4.57 & 0.90 [0.79, 1.02] \\
+Context specificity & 1.96 & 3.69 & 1.73 [1.60, 1.85] \\
+Unsupported-claim risk & 1.96 & 1.59 & $-0.37$ [$-0.45$, $-0.29$] \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+From each of the 800 Experiment~4--5 calls, one visible reaction was chosen by a deterministic hash of the call key,
+independent of content. Each was paired with a distinct authentic comment
+drawn from a seeded shuffle of the same campaign's held-out comments.
+Matching is at campaign level only, not by post, platform, sentiment, or
+action. Identifiers were masked, and the judge saw only the campaign facts and
+two unlabeled texts. GLM-5.3-Flash (temperature 0, fixed seed) evaluated each
+pair twice with A/B order reversed (1,600 judgments, schema-constrained
+output), scoring Thai
+naturalness, campaign relevance, social-media plausibility, pragmatic/cultural
+fit, contextual specificity, and unsupported-claim risk on five-point scales,
+labeling sentiment, and choosing the more likely authentic text. The pair is
+the unit of analysis: its realism score is
+$r=(n_\mathrm{syn}+0.5\,n_\mathrm{tie})/2$ over both orientations, so an
+order-dependent pair contributes 0.5 rather than being discarded, and
+dimension scores are averaged over orientations. Reversal addresses position
+bias in LLM judges~\cite{shi2024judging}. Intervals are percentile bootstraps
+over pairs (2,000 resamples); resampling campaign--seed clusters ($n=50$) or
+whole campaigns ($n=5$) leaves every conclusion below unchanged.
+
+The synthetic reaction was chosen as authentic in 68.3\% of judgments, the
+authentic comment in 31.5\%, and a tie in 0.2\%. The mean synthetic-realism
+score is 0.684 (95\% CI 0.658--0.711; 0.590--0.740 with campaign clusters),
+above the 0.5 indifference point. Reversed-order preference agreed for 75.3\%
+of pairs, and candidate A was selected in 54.2\% of non-ties, confirming
+measurable position sensitivity.
+
+Table~\ref{tab:judge-results} shows that the judge rated synthetic reactions
+higher on every dimension, including lower unsupported-claim risk. A judge that
+prefers fluent, on-topic text over noisy authentic comments is measuring
+polish, so these scores are not evidence of realism. The judge-labeled
+sentiment distribution diverged less from the aggregate reference for
+authentic comments ($\mathrm{JSD}=0.084$) than for synthetic reactions
+($0.284$), reinforcing the under-production of negative response.
+
+\begin{table*}[t]
+\caption{Blinded judge results by experiment and generator. Realism is
+synthetic preference plus half the tie share; gaps are synthetic minus real.}
+\label{tab:judge-generator}
+\centering
+\footnotesize
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+Experiment & Generator & Pairs & Real preferred & Synthetic preferred &
+Realism (95\% CI) & Thai gap & Plausibility gap \\
+\midrule
+Exp. 4 & DeepSeek & 300 & 0.3333 & 0.6667 & 0.6667 [0.6217, 0.7117] & 0.4417 & 0.3983 \\
+Exp. 4 & Qwen     & 300 & 0.3250 & 0.6733 & 0.6742 [0.6267, 0.7208] & 0.7317 & 0.5367 \\
+Exp. 5 & DeepSeek & 100 & 0.3000 & 0.6950 & 0.6975 [0.6200, 0.7725] & 0.6350 & 0.5250 \\
+Exp. 5 & Qwen     & 100 & 0.2450 & 0.7500 & 0.7525 [0.6725, 0.8250] & 1.0750 & 0.9750 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Both generators reached similar realism (Table~\ref{tab:judge-generator}).
+
+\subsection{Campaign-Level Results}
+
+Table~\ref{tab:campaign-results} reports all five campaign slices. Every
+campaign except Top Charoen had a realism interval wholly above 0.5; Top
+Charoen sat at indifference (0.500) and was the only campaign whose synthetic
+reactions the judge did not favor. Its synthetic sentiment distribution was
+nonetheless among the closest (0.201), so distribution matching and comment-level
+realism measure different properties and should be reported together.
+
+\begin{table}[t]
+\caption{Campaign-level judge results. JSD is authentic/synthetic.}
+\label{tab:campaign-results}
+\centering
+\scriptsize
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Campaign & Pairs & Realism (95\% CI) & JSD (R/S) \\
+\midrule
+Parameter Gelato & 160 & 0.744 [0.688, 0.797] & 0.224/0.472 \\
+KFC Bucket Ware & 160 & 0.748 [0.692, 0.803] & 0.112/0.259 \\
+MK Buffet & 160 & 0.722 [0.663, 0.778] & 0.103/0.189 \\
+Top Charoen & 160 & 0.500 [0.430, 0.566] & 0.075/0.201 \\
+Thai Chuai Thai Plus & 160 & 0.706 [0.647, 0.763] & 0.220/0.524 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Discussion, Limitations, and Conclusion}
+
+The results do not simply make DEEDY appear more accurate. They expose a
+``too polished and too relevant'' failure mode: prompted agents produce
+coherent standalone responses, whereas authentic threads contain fragments,
+tagging, repetition, jokes, and side conversations. The LLM judge preferred the
+polished text, while the sentiment distributions stayed far from the
+reference; optimizing judge scores could therefore reward the wrong property. Experiment~4 evaluates sensitivity to specified feed
+and network conditions, not reconstruction of platform exposure. Experiment~5
+evaluates reactions to hypothetical framing, not a causal effect on consumers.
+The simulations are consequently most useful for scenario exploration and
+failure discovery.
+
+The KOL-tier panels and the public-tier sweep are not yet one end-to-end
+mixed-population trajectory. The IO tier remained disabled during real--synthetic correspondence because injected
+coordination would change the estimand and contaminate comparison with organic
+comments. A proper IO experiment must pre-register injection share, timing,
+polarity, and amplification; preserve labels on every injected trace; and
+compare reach, polarization, cross-group adoption, and recovery with a
+same-seed no-IO condition. It is therefore an auditable stress-test capability,
+not reported evidence of real astroturfing.
+
+The study has four principal limitations. First, manually selected public
+posts form a convenience sample rather than a representative Thai population.
+Second, recrawled reply trees reflect platform ranking and expansion
+limits, and reply timing was not validated. Third, the sentiment reference is a single-model LLM annotation, cross-checked
+by the judge but not a human gold standard. Fourth, a single external LLM judge
+can share model priors with the generators and showed position sensitivity.
+Sanitization reduces but cannot eliminate privacy risk when authentic text is
+sent to an external service. Future evaluation should use a pre-registered
+campaign-level holdout, reply- and time-preserving traces, a Thai-specialized
+generator, multiple judges, and blinded native-Thai raters with reported
+agreement.
+
+DEEDY contributes a leakage-resistant architecture for connecting grounded
+Thai campaign scenarios, hybrid multi-agent simulation, and authentic-response
+evaluation. The completed pilot demonstrates end-to-end execution and reveals
+where the model departs from observed discourse; it does not establish market
+forecasting, campaign effectiveness, or behavioral fidelity. This distinction
+is central to using generative simulation as an auditable hypothesis tool
+rather than a substitute for field research.
+
+\bibliographystyle{IEEEtran}
+\bibliography{deedy_references}
+
+\end{document}

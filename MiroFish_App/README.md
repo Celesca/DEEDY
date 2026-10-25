@@ -34,7 +34,7 @@ Create a `.env` file in the project root with your OpenRouter configuration:
 OPENROUTER_API_KEY="sk-or-v1-your-key-here"
 LLM_BASE_URL="https://openrouter.ai/api/v1"
 LLM_MODEL_NAME="deepseek/deepseek-v4-flash-0731"
-LLM_COMPARISON_MODEL_NAME="qwen/qwen3-8b"
+LLM_COMPARISON_MODEL_NAME="qwen/qwen3.5-flash-02-23"
 ```
 
 ### 3. Run the Server

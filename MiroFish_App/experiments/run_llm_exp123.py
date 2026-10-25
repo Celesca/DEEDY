@@ -45,7 +45,7 @@ from experiments.run_paper_pilot import js_distance, quantile, sha256_file, stab
 
 
 PRIMARY_MODEL = "deepseek/deepseek-v4-flash-0731"
-COMPARISON_MODEL = "qwen/qwen3-8b"
+COMPARISON_MODEL = "qwen/qwen3.5-flash-02-23"  # qwen/qwen3-8b was retired from OpenRouter
 CONDITIONS = (
     "seed_only_thai_context",
     "ungrounded",
@@ -56,7 +56,7 @@ CONDITIONS = (
 SENTIMENTS = ("negative", "neutral", "positive")
 FALLBACK_PRICING_PER_TOKEN = {
     PRIMARY_MODEL: {"prompt": 0.035 / 1_000_000, "completion": 0.28 / 1_000_000},
-    COMPARISON_MODEL: {"prompt": 0.117 / 1_000_000, "completion": 0.455 / 1_000_000},
+    COMPARISON_MODEL: {"prompt": 0.065 / 1_000_000, "completion": 0.26 / 1_000_000},
 }
 METRICS = (
     "sentiment_js_distance",
@@ -522,7 +522,7 @@ def expand_experiments(call_records: Sequence[dict], campaigns: Sequence[Campaig
                 [
                     ("exp1_grounding", "seed_only"),
                     ("exp2_thai_adaptation", "thai_context_prompt"),
-                    ("exp3_core_model", "deepseek_v4_flash" if record["model"] == PRIMARY_MODEL else "qwen3_8b"),
+                    ("exp3_core_model", "deepseek_v4_flash" if record["model"] == PRIMARY_MODEL else "comparison_model"),
                 ]
             )
         elif source == "ungrounded":
@@ -603,12 +603,12 @@ def exp3_paired_effects(rows: Sequence[dict]) -> list[dict]:
         pairs[(row["campaign"], row["seed"])][row["condition"]] = row
     output: list[dict] = []
     for (campaign, seed), pair in sorted(pairs.items()):
-        if "deepseek_v4_flash" not in pair or "qwen3_8b" not in pair:
+        if "deepseek_v4_flash" not in pair or "comparison_model" not in pair:
             continue
         item: dict[str, object] = {"campaign": campaign, "seed": seed}
         for metric in METRICS:
             left = pair["deepseek_v4_flash"].get(metric)
-            right = pair["qwen3_8b"].get(metric)
+            right = pair["comparison_model"].get(metric)
             item[f"{metric}_deepseek_minus_qwen"] = (
                 float(left) - float(right) if left is not None and right is not None else None
             )
@@ -671,7 +671,7 @@ def short_model(model: str) -> str:
     if model == PRIMARY_MODEL:
         return "DeepSeek V4 Flash 0731"
     if model == COMPARISON_MODEL:
-        return "Qwen3 8B"
+        return "Qwen3.5 Flash"
     return model
 
 
@@ -680,7 +680,7 @@ def build_results_markdown(summary: Sequence[dict], paired: Sequence[dict], call
     lines = [
         "# OpenRouter LLM pilot: Experiments 1--3",
         "",
-        "Models: `deepseek/deepseek-v4-flash-0731` and `qwen/qwen3-8b`. Each LLM row aggregates five campaigns and ten seeds (50 runs); each call requested 12 synthetic Thai reactions.",
+        "Models: `deepseek/deepseek-v4-flash-0731` and `qwen/qwen3.5-flash-02-23`. Each LLM row aggregates five campaigns and ten seeds (50 runs); each call requested 12 synthetic Thai reactions.",
         "",
         "> Scope: sentiment is self-labeled by the generating model and compared with an all-comment aggregate target. There are no native-Thai human ratings or independent campaign holdouts, so these are pilot diagnostics rather than final validation.",
         "",
@@ -779,7 +779,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output", type=Path, default=Path("/app/result"))
     parser.add_argument("--seeds", type=int, default=10)
     parser.add_argument("--samples", type=int, default=12)
-    parser.add_argument("--max-tokens", type=int, default=2200)
+    parser.add_argument("--max-tokens", type=int, default=4096)
     parser.add_argument("--temperature", type=float, default=0.8)
     parser.add_argument("--concurrency", type=int, default=6)
     parser.add_argument("--retries", type=int, default=3)

@@ -72,7 +72,7 @@ Install Python 3.10+ and required dependencies:
 pip install apify-client pydantic pandas openai tqdm python-dotenv
 ```
 
-Set your API keys in a `.env` file in the project root:
+Set your API keys in the single `.env` at the repository root (see `.env.example`):
 ```env
 APIFY_API_TOKEN="your-apify-api-token-here"
 OPENROUTER_API_KEY="your-openrouter-api-key-here"
@@ -92,10 +92,16 @@ python apify_crawler.py
 python verify_crawled_comments.py
 ```
 
-### Step 3: Run LLM Ensemble Marketing Analysis
+### Step 3: Run LLM Ensemble Marketing Analysis (submitted version's reference)
 ```bash
 python llm_prelabel.py
 ```
+
+### Step 4: Label every comment (the paper's sentiment reference)
+```bash
+python label_all_comments.py
+```
+Labels every unique comment (verbatim duplicates removed) with `openai/gpt-6-luna-decisions` through the OpenRouter Decisions API. The labels are deterministic. Outputs go to `data/comment_sentiment_labels.jsonl` and `data/campaign_sentiment_summary_full.csv`. Interrupted runs resume. The older `campaign_sentiment_summary.csv` labeled only the first 80 comments per campaign and is kept for sensitivity checks.
 
 ---
 

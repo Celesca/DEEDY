@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.25 (MiKTeX 24.1) (preloaded format=pdflatex 2026.10.17)  18 OCT 2026 16:41
+This is pdfTeX, Version 3.141592653-2.6-1.40.25 (MiKTeX 24.1) (preloaded format=pdflatex 2026.10.17)  25 OCT 2026 16:20
 entering extended mode
  restricted \write18 enabled.
  %&-line parsing enabled.
@@ -449,20 +449,36 @@ Package microtype Info: Loading generic protrusion settings for font family
 (microtype)             For optimal results, create family-specific settings.
 (microtype)             See the microtype manual for details.
 
-Underfull \hbox (badness 10000) in paragraph at lines 24--39
+Underfull \hbox (badness 10000) in paragraph at lines 24--40
 \T1/ptm/m/n/10 (+20) Open-Router (\T1/pcr/m/n/10 deepseek/deepseek-v4-flash-073
 1\T1/ptm/m/n/10 (+20) ,
  []
 
 
-Underfull \hbox (badness 2065) in paragraph at lines 24--39
-\T1/ptm/m/n/10 (+20) seed de-rived from cam-paign, con-di-tion, and run seed.
+Underfull \hbox (badness 2521) in paragraph at lines 24--40
+\T1/pcr/m/n/10 qwen/qwen3.5-flash-02-23\T1/ptm/m/n/10 (+20) ) with tem-per-a-tu
+re 0.8,
  []
 
 (C:\Users\ACER\AppData\Local\Programs\MiKTeX\tex/latex/microtype\mt-cmr.cfg
 File: mt-cmr.cfg 2013/05/19 v2.2 microtype config. file: Computer Modern Roman 
 (RS)
 )
+[1{C:/Users/ACER/AppData/Local/MiKTeX/fonts/map/pdftex/pdftex.map}{C:/Users/ACE
+R/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/base/8r.enc}
+
+
+]
+Overfull \hbox (36.01588pt too wide) in paragraph at lines 115--128
+ [] 
+ []
+
+
+Underfull \hbox (badness 2970) in paragraph at lines 135--146
+\T1/pcr/m/n/10 paired_contrast_ci.py\T1/ptm/m/n/10 (+20) , \T1/pcr/m/n/10 judge
+_cluster_ci.py\T1/ptm/m/n/10 (+20) ,
+ []
+
 
 ** Conference Paper **
 Before submitting the final camera ready copy, remember to:
@@ -474,12 +490,9 @@ Before submitting the final camera ready copy, remember to:
  uses only Type 1 fonts and that every step in the generation
  process uses the appropriate paper size.
 
-[1{C:/Users/ACER/AppData/Local/MiKTeX/fonts/map/pdftex/pdftex.map}{C:/Users/ACE
-R/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/base/8r.enc}
+[2
 
-
-]
-(supplementary.aux)
+] (supplementary.aux)
  ***********
 LaTeX2e <2023-11-01> patch level 1
 L3 programming layer <2024-01-04>
@@ -488,11 +501,11 @@ Package rerunfilecheck Info: File `supplementary.out' has not changed.
 (rerunfilecheck)             Checksum: D41D8CD98F00B204E9800998ECF8427E;0.
  ) 
 Here is how much of TeX's memory you used:
- 11392 strings out of 474486
- 185046 string characters out of 5744226
- 1940542 words of memory out of 5000000
- 33514 multiletter control sequences out of 15000+600000
- 653766 words of font info for 165 fonts, out of 8000000 for 9000
+ 11422 strings out of 474486
+ 185394 string characters out of 5744226
+ 1949542 words of memory out of 5000000
+ 33519 multiletter control sequences out of 15000+600000
+ 655754 words of font info for 180 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
  75i,8n,79p,1012b,448s stack positions out of 10000i,1000n,20000p,200000b,200000s
 <C:/Users/ACER/AppData/Local/Programs/MiKTeX/fonts/type1/public/amsfonts/cm/c
@@ -501,9 +514,9 @@ nts/cm/cmr10.pfb><C:/Users/ACER/AppData/Local/Programs/MiKTeX/fonts/type1/urw/c
 ourier/ucrr8a.pfb><C:/Users/ACER/AppData/Local/Programs/MiKTeX/fonts/type1/urw/
 times/utmr8a.pfb><C:/Users/ACER/AppData/Local/Programs/MiKTeX/fonts/type1/urw/t
 imes/utmri8a.pfb>
-Output written on supplementary.pdf (1 page, 69592 bytes).
+Output written on supplementary.pdf (2 pages, 77378 bytes).
 PDF statistics:
- 37 PDF objects out of 1000 (max. 8388607)
- 2 named destinations out of 1000 (max. 500000)
- 18433 words of extra memory for PDF output out of 20736 (max. 10000000)
+ 42 PDF objects out of 1000 (max. 8388607)
+ 3 named destinations out of 1000 (max. 500000)
+ 22529 words of extra memory for PDF output out of 24883 (max. 10000000)
 

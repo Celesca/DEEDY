@@ -340,3 +340,15 @@ data export, or another authorized source instead.
 - [Browser and crawler configuration](https://docs.crawl4ai.com/core/browser-crawler-config/)
 - [Identity-based crawling and persistent profiles](https://docs.crawl4ai.com/advanced/identity-based-crawling/)
 - [JavaScript page interaction](https://docs.crawl4ai.com/core/page-interaction/)
+
+## Reply-tree recrawl (paper)
+
+The paper compares simulated cascades with observed reply trees. `run_reply_crawl.py` crawls every post listed in `posts/*_by_campaign.tsv` and keeps `comment_id`, `parent_comment_id`, and `reply_depth`:
+
+```bash
+python run_reply_crawl.py facebook --profile ~/.crawl4ai/profiles/facebook-deedy
+python tiktok_comments.py --login        # once: log in with a normal Chrome window
+python run_reply_crawl.py tiktok
+```
+
+TikTok comments are read from the page's own comment-list responses inside a logged-in Chrome session. If a captcha appears, a person solves it in the browser; the script never bypasses it. If live crawling fails, export a HAR from DevTools and run `python tiktok_comments.py --from-har saved.har --output out.jsonl`. Results go to `output/replies/<platform>_<campaign>.jsonl`. To compare them with the simulation, run `MiroFish_App/experiments/reply_tree_check.py`.

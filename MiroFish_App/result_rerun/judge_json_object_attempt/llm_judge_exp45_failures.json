@@ -1,0 +1,36 @@
+[
+  {
+    "call_key": "3b6341b219040d9d8514914b|orientation=1",
+    "pair_id": "3b6341b219040d9d8514914b",
+    "status": "error",
+    "orientation": 1,
+    "experiment": "exp4_social_mechanism",
+    "generator_model": "deepseek/deepseek-v4-flash-0731",
+    "judge_model": "z-ai/glm-5.3-flash",
+    "campaign": "MK Buffet",
+    "seed": 9,
+    "feed": "popularity",
+    "network": "matched_random",
+    "variant": "baseline",
+    "prompt_sha256": "04455c4dbf1812ce7390591a535e047e8f1672e129e917dd297b1edd0cd89953",
+    "latency_seconds": 438.3590000000004,
+    "error": "ValueError: Invalid sentiment: question"
+  },
+  {
+    "call_key": "8dc4bdf4e1c77027cd189e0d|orientation=1",
+    "pair_id": "8dc4bdf4e1c77027cd189e0d",
+    "status": "error",
+    "orientation": 1,
+    "experiment": "exp4_social_mechanism",
+    "generator_model": "qwen/qwen3.5-flash-02-23",
+    "judge_model": "z-ai/glm-5.3-flash",
+    "campaign": "MK Buffet",
+    "seed": 4,
+    "feed": "interest",
+    "network": "matched_random",
+    "variant": "baseline",
+    "prompt_sha256": "bc802a0e802cb275013a40b4e1e13a974df44a6c55daf002c5a299acdc42bd46",
+    "latency_seconds": 436.875,
+    "error": "ValueError: Invalid sentiment: question"
+  }
+]

@@ -1,0 +1,101 @@
+{
+  "schema_version": "1.0",
+  "generated_at_utc": "2026-10-25T09:06:15.394900+00:00",
+  "runner": {
+    "path": "experiments/run_llm_judge_exp45.py",
+    "sha256": "3ae7406d329c2fb8f05ea8b7f9219427f919100cec7c2f6d13d1b6444df7607d"
+  },
+  "inputs": {
+    "synthetic_calls": {
+      "sha256": "200737036c539fa7cc1c07d77542fbc4d2cc72cff39e47905b6ac564d0141f39",
+      "prompt_input": true
+    },
+    "real_comments": {
+      "sha256": "9e839a03b01a55d9d0eebab01e6796e602a167f132d384bc40f92db61fc3bbce",
+      "prompt_input": "sanitized text only"
+    },
+    "campaign_sentiment_analysis": {
+      "sha256": "f31d7b8bf5573af6b1fcaed80e939ed6bfe1b99dfd10a71b33133b150021e48a",
+      "prompt_input": false,
+      "use": "post-judging provenance cross-check only"
+    },
+    "campaign_sentiment_summary": {
+      "sha256": "325c1895b497fab9399ec4e80031153d13038dd2791043fa60095620df8a380c",
+      "prompt_input": false,
+      "use": "post-judging aggregate sentiment correspondence"
+    },
+    "scenarios": {
+      "sha256": "aa941a3e8ff38cd1b7e67aead0ca63aedfaf2be7eca305a3ed1e0b1ee07d6db3",
+      "prompt_input": true
+    }
+  },
+  "openrouter": {
+    "model": "z-ai/glm-5.3-flash",
+    "key_validated": true
+  },
+  "parameters": {
+    "pairs": 800,
+    "excluded_all_silence_calls": 0,
+    "orientations_per_pair": 2,
+    "temperature": 0.0,
+    "max_tokens": 4096,
+    "dimensions": [
+      "thai_naturalness",
+      "campaign_relevance",
+      "social_media_plausibility",
+      "pragmatic_cultural_fit",
+      "contextual_specificity",
+      "unsupported_claim_risk"
+    ],
+    "mixed_sentiment_mapping": "Judge label `mixed` is mapped to `neutral` for the supplied three-class reference."
+  },
+  "row_counts": {
+    "judge_calls": 1600,
+    "pairs": 800,
+    "overall_groups": 16,
+    "campaign_groups": 80,
+    "model_groups": 4,
+    "campaign_overall_groups": 5
+  },
+  "actual_cost_usd": 0.8145365999999999,
+  "privacy": [
+    "Author objects, comment IDs, post URLs, and source identity are excluded from prompts.",
+    "URLs, emails, handles, and phone-like strings are redacted from comment text before judging.",
+    "Raw authentic and synthetic comment text is not persisted in judge result artifacts."
+  ],
+  "interpretation_limits": [
+    "GLM-5.3-Flash is a single secondary judge, not human ground truth.",
+    "The rule-based ABM is not text-judged because it emits states rather than comments.",
+    "Pairwise realism does not establish behavioral, causal, network, or cascade fidelity.",
+    "Native-Thai human ratings and judge-human agreement remain pending."
+  ],
+  "artifacts": {
+    "llm_judge_exp45_plan.json": {
+      "sha256": "b3c452622b2578981098d6d1060ab1fd7bd39dd3b1ab196a799c11f144aa6549"
+    },
+    "llm_judge_exp45_calls.jsonl": {
+      "sha256": "fb1c0792d18155a46989f2b5ecaec387451f4841ba31c31bc6163dbd777e6b9d"
+    },
+    "llm_judge_exp45_pairs.jsonl": {
+      "sha256": "4a2228a5c51dd615ec2e11d88d594132819b4fd965435f42dde59dbb7c77ef5a"
+    },
+    "llm_judge_exp45_global_summary.csv": {
+      "sha256": "b676984456bd2525e324f2c29dddbd144d842f891a2aff2d23835b293580678e"
+    },
+    "llm_judge_exp45_overall_summary.csv": {
+      "sha256": "9fe3286255f90529c3b5eef616b71750266784c5a2f7e164f535de62fb3b799e"
+    },
+    "llm_judge_exp45_campaign_summary.csv": {
+      "sha256": "f49112f33d6a0249c76c0a31075161bc7bc485eb075f2710da69159b996f5e74"
+    },
+    "llm_judge_exp45_model_summary.csv": {
+      "sha256": "4251cd19042559c3966108b85bc9a375d4cf6bd7d34865224a3845b71d0a1dd0"
+    },
+    "llm_judge_exp45_campaign_overall.csv": {
+      "sha256": "504b969c51bc2a8933a7a3e890ec0f1c5c712f9bc55ab12ce6053c0098d5ed7b"
+    },
+    "LLM_JUDGE_EXP45_RESULTS.md": {
+      "sha256": "bfcbafd377c3637cd9f90f0a7780d3c588ff38829dd4348251b61117f950de5f"
+    }
+  }
+}
