@@ -1,2 +1,22 @@
 .claude/
 .env
+
+# GECCO remake: raw run outputs (regenerate with calibrate.py / make_tasks.py)
+3_evo-calibration/results/*.jsonl
+3_evo-calibration/tasks/
+# third-party papers (copyrighted PDFs)
+paper_plan/refs/*.pdf
+
+# Bluesky crawl output: user text and bios (public repo; Bluesky requires honoring deletions).
+# Share with the team privately. data/private/ holds the real URIs/DIDs and the hashing salt.
+1_data-prep/bluesky/data/
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# HPC (LANTA) job scripts: tied to one account, not usable by the team
+*.sbatch
+
+# Session handoff notes
+HANDOFF.md
