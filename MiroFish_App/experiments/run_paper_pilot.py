@@ -83,6 +83,40 @@ class SimulationConfig:
     scenario: str = "baseline"
 
 
+@dataclass(frozen=True)
+class SimParams:
+    """Public-tier dynamics coefficients. Defaults reproduce the paper's runs."""
+
+    engage_bias: float = -2.05
+    engage_feed_size: float = 0.40
+    engage_influence: float = 0.32
+    engage_disagreement: float = 0.24
+    engage_message: float = 0.10
+    own_plus_social: float = 0.78
+    message_weight: float = 0.22
+    score_noise: float = 0.22
+    social_weight_chronological: float = 0.32
+    social_weight_popularity: float = 0.48
+    social_weight_interest: float = 0.40
+    root_share: float = 0.02
+    # Probability that an engaging agent posts a new top-level comment instead
+    # of replying. 0 keeps the original all-replies dynamics.
+    toplevel_prob: float = 0.0
+    # (negative, neutral, positive) prior for baseline sentiment. None uses the
+    # campaign's observed proportions, as the original runs did.
+    baseline_prior: tuple[float, float, float] | None = None
+
+
+@dataclass
+class SimState:
+    states: list[int]
+    engaged: set[int]
+    exposed: set[int]
+    parent: dict[int, int | None]
+    engagement_tick: dict[int, int]
+    edges: set[tuple[int, int]]
+
+
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -223,12 +257,15 @@ def load_campaigns(summary_path: Path, threads_path: Path) -> list[CampaignProfi
 
 
 def sample_population(
-    profile: CampaignProfile, population: int, seed: int
+    profile: CampaignProfile,
+    population: int,
+    seed: int,
+    prior: Sequence[float] | None = None,
 ) -> tuple[list[int], list[int], list[float]]:
     rng = random.Random(stable_seed(profile.name, population, seed, "population"))
     states = rng.choices(
         SENTIMENT_SCORES,
-        weights=profile.target_distribution,
+        weights=profile.target_distribution if prior is None else prior,
         k=population,
     )
     cluster_ids = rng.choices(
@@ -381,110 +418,9 @@ def cascade_metrics(
 
 
 def run_simulation(profile: CampaignProfile, config: SimulationConfig) -> dict:
-    baseline_states, cluster_ids, influence = sample_population(
-        profile, config.population, config.seed
-    )
-    states = list(baseline_states)
-    proxy_adjacency, proxy_edges = post_affiliation_graph(
-        cluster_ids, config.mean_degree
-    )
-    if config.network == "post_affiliation_proxy":
-        adjacency, edges = proxy_adjacency, proxy_edges
-    elif config.network == "matched_random":
-        graph_rng = random.Random(
-            stable_seed(profile.name, config.population, config.seed, "matched_random")
-        )
-        adjacency, edges = matched_random_graph(
-            config.population, len(proxy_edges), graph_rng
-        )
-    else:
-        raise ValueError(f"Unknown network: {config.network}")
-
-    rng = random.Random(
-        stable_seed(
-            profile.name,
-            config.population,
-            config.seed,
-            config.network,
-            config.feed,
-            config.scenario,
-            "dynamics",
-        )
-    )
-    root_count = max(2, math.ceil(config.population * 0.02))
-    roots = sorted(range(config.population), key=lambda node: (-influence[node], node))[
-        :root_count
-    ]
-    engaged: set[int] = set(roots)
-    exposed: set[int] = set(roots)
-    parent: dict[int, int | None] = {node: None for node in roots}
-    engagement_tick: dict[int, int] = {node: 0 for node in roots}
-
-    social_weight = {
-        "chronological": 0.32,
-        "popularity": 0.48,
-        "interest": 0.40,
-    }[config.feed]
-
-    for tick in range(1, config.rounds + 1):
-        new_actions: list[tuple[int, int, int]] = []
-        for agent in range(config.population):
-            if agent in engaged:
-                continue
-            candidates = [node for node in adjacency[agent] if node in engaged]
-            if not candidates:
-                continue
-            exposed.add(agent)
-            visible = select_feed(
-                candidates,
-                agent,
-                config.feed,
-                states,
-                baseline_states,
-                influence,
-                engagement_tick,
-            )
-            feed_mean = statistics.fmean(states[node] for node in visible)
-            mean_influence = statistics.fmean(influence[node] for node in visible)
-            disagreement = abs(feed_mean - baseline_states[agent]) / 2.0
-            logit = (
-                -2.05
-                + 0.40 * len(visible)
-                + 0.32 * mean_influence
-                + 0.24 * disagreement
-                + 0.10 * abs(config.message_signal)
-            )
-            if rng.random() >= sigmoid(logit):
-                continue
-            score = (
-                (0.78 - social_weight) * baseline_states[agent]
-                + social_weight * feed_mean
-                + 0.22 * config.message_signal
-                + rng.gauss(0.0, 0.22)
-            )
-            new_state = classify_score(score)
-            if config.feed == "popularity":
-                parent_node = max(visible, key=lambda node: (influence[node], -node))
-            elif config.feed == "interest":
-                parent_node = min(
-                    visible,
-                    key=lambda node: (
-                        abs(baseline_states[agent] - states[node]),
-                        -influence[node],
-                        node,
-                    ),
-                )
-            else:
-                parent_node = max(visible, key=lambda node: (engagement_tick[node], -node))
-            new_actions.append((agent, new_state, parent_node))
-        if not new_actions:
-            break
-        for agent, new_state, parent_node in new_actions:
-            states[agent] = new_state
-            engaged.add(agent)
-            parent[agent] = parent_node
-            engagement_tick[agent] = tick
-
+    sim = simulate(profile, config)
+    states, engaged, exposed = sim.states, sim.engaged, sim.exposed
+    parent, engagement_tick, edges = sim.parent, sim.engagement_tick, sim.edges
     reaction_states = [states[node] for node in sorted(engaged)]
     negative, neutral, positive = sentiment_distribution(reaction_states)
     target_mean = profile.positive - profile.negative
@@ -530,6 +466,130 @@ def run_simulation(profile: CampaignProfile, config: SimulationConfig) -> dict:
         "cascade_breadth": breadth,
         "time_to_50pct": time_to_half,
     }
+
+
+def simulate(
+    profile: CampaignProfile,
+    config: SimulationConfig,
+    params: SimParams = SimParams(),
+    root_states: Sequence[int] | None = None,
+) -> SimState:
+    """Run the public-tier dynamics and return the raw end state.
+
+    root_states, when given, overrides the sentiment of the seeded root agents
+    in order of influence (cycled if shorter); this is where KOL reactions enter.
+    """
+    baseline_states, cluster_ids, influence = sample_population(
+        profile, config.population, config.seed, params.baseline_prior
+    )
+    states = list(baseline_states)
+    proxy_adjacency, proxy_edges = post_affiliation_graph(
+        cluster_ids, config.mean_degree
+    )
+    if config.network == "post_affiliation_proxy":
+        adjacency, edges = proxy_adjacency, proxy_edges
+    elif config.network == "matched_random":
+        graph_rng = random.Random(
+            stable_seed(profile.name, config.population, config.seed, "matched_random")
+        )
+        adjacency, edges = matched_random_graph(
+            config.population, len(proxy_edges), graph_rng
+        )
+    else:
+        raise ValueError(f"Unknown network: {config.network}")
+
+    rng = random.Random(
+        stable_seed(
+            profile.name,
+            config.population,
+            config.seed,
+            config.network,
+            config.feed,
+            config.scenario,
+            "dynamics",
+        )
+    )
+    root_count = max(2, math.ceil(config.population * params.root_share))
+    roots = sorted(range(config.population), key=lambda node: (-influence[node], node))[
+        :root_count
+    ]
+    if root_states:
+        for index, node in enumerate(roots):
+            states[node] = baseline_states[node] = root_states[index % len(root_states)]
+    engaged: set[int] = set(roots)
+    exposed: set[int] = set(roots)
+    parent: dict[int, int | None] = {node: None for node in roots}
+    engagement_tick: dict[int, int] = {node: 0 for node in roots}
+
+    social_weight = {
+        "chronological": params.social_weight_chronological,
+        "popularity": params.social_weight_popularity,
+        "interest": params.social_weight_interest,
+    }[config.feed]
+
+    for tick in range(1, config.rounds + 1):
+        new_actions: list[tuple[int, int, int | None]] = []
+        for agent in range(config.population):
+            if agent in engaged:
+                continue
+            candidates = [node for node in adjacency[agent] if node in engaged]
+            if not candidates:
+                continue
+            exposed.add(agent)
+            visible = select_feed(
+                candidates,
+                agent,
+                config.feed,
+                states,
+                baseline_states,
+                influence,
+                engagement_tick,
+            )
+            feed_mean = statistics.fmean(states[node] for node in visible)
+            mean_influence = statistics.fmean(influence[node] for node in visible)
+            disagreement = abs(feed_mean - baseline_states[agent]) / 2.0
+            logit = (
+                params.engage_bias
+                + params.engage_feed_size * len(visible)
+                + params.engage_influence * mean_influence
+                + params.engage_disagreement * disagreement
+                + params.engage_message * abs(config.message_signal)
+            )
+            if rng.random() >= sigmoid(logit):
+                continue
+            score = (
+                (params.own_plus_social - social_weight) * baseline_states[agent]
+                + social_weight * feed_mean
+                + params.message_weight * config.message_signal
+                + rng.gauss(0.0, params.score_noise)
+            )
+            new_state = classify_score(score)
+            # Drawn only when enabled, so the default run's random stream is unchanged.
+            if params.toplevel_prob > 0 and rng.random() < params.toplevel_prob:
+                parent_node = None
+            elif config.feed == "popularity":
+                parent_node = max(visible, key=lambda node: (influence[node], -node))
+            elif config.feed == "interest":
+                parent_node = min(
+                    visible,
+                    key=lambda node: (
+                        abs(baseline_states[agent] - states[node]),
+                        -influence[node],
+                        node,
+                    ),
+                )
+            else:
+                parent_node = max(visible, key=lambda node: (engagement_tick[node], -node))
+            new_actions.append((agent, new_state, parent_node))
+        if not new_actions:
+            break
+        for agent, new_state, parent_node in new_actions:
+            states[agent] = new_state
+            engaged.add(agent)
+            parent[agent] = parent_node
+            engagement_tick[agent] = tick
+
+    return SimState(states, engaged, exposed, parent, engagement_tick, edges)
 
 
 def summarize(rows: Sequence[dict], group_fields: Sequence[str]) -> list[dict]:
