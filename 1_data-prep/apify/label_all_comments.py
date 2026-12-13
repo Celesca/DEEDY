@@ -172,6 +172,8 @@ def call_openrouter(batch: list[dict], *, key: str, base_url: str, model: str, r
         payload["reasoning"] = {"enabled": False}
     elif os.environ.get("LABEL_REASONING_EFFORT"):
         payload["reasoning"] = {"effort": os.environ["LABEL_REASONING_EFFORT"]}
+    # Server-specific fields, e.g. '{"reasoning_effort": "low"}' for gpt-oss on vLLM.
+    payload.update(json.loads(os.environ.get("LABEL_EXTRA_BODY") or "{}"))
     request = urllib.request.Request(
         base_url.rstrip("/") + "/chat/completions",
         data=json.dumps(payload).encode("utf-8"),
