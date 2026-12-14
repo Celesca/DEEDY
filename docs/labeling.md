@@ -13,10 +13,11 @@ The calibration's first objective (f1) compares simulated sentiment shares with 
 | negative | Criticism, mockery, anger, distrust or disgust toward the target |
 | irrelevant | Not about the topic at all: another meaning of the keyword, spam, an unrelated thread |
 
-- **Context for replies.** A reply is sent together with the text of the post it answers, up to 200 characters, so that replies like "same" can be read.
+- **Context for replies and quotes.** A reply is sent with the text of the post it answers, and a quote with the text of the post it quotes, each up to 200 characters, so that posts like "same" or "this." can be read. Quote context is used only when the quoted post was crawled: 9,835 of the 11,395 quotes with text (86%).
+- **Posts without text are not labeled.** 1,829 posts (2.9%) hold only an image, a video or a link. They are left out of labeling and of the sentiment shares but stay in the cascades. 60,400 posts are labeled, in 2,427 batches.
 - **Batches and model.** Posts are sent in batches of 25 from the same topic. The default model is `openai/gpt-6-luna-decisions` through OpenRouter's Decisions API, the model that labeled the Thai data. It returns label probabilities as well as a label.
 - **Text cleaning.** URLs become `[URL]` and mentions become `@user`. Texts are cut at 500 characters.
-- **Topics with a TBD target are skipped,** with a warning.
+- **A topic whose target is TBD is skipped,** with a warning. No topic is TBD now.
 - **Outputs.** The run writes `1_data-prep/bluesky/data/labels/post_sentiment_labels.jsonl`, one row per post with its key, topic, label, probabilities, model and prompt version, and no text. It also writes `topic_sentiment_summary.csv`, with per-topic counts and shares. Shares are computed over positive, neutral and negative only, so irrelevant posts don't dilute them.
 - **Resuming.** A rerun skips posts already labeled by the same model and prompt version.
 
@@ -29,25 +30,31 @@ python 1_data-prep/apify/compare_labels.py <labels-a.jsonl> <labels-b.jsonl>   #
 
 `--source thai`, the default, still labels the archived Thai comments exactly as before.
 
-## Decisions needed
+## Decisions (made 2026-12-14)
 
-None of these have been made yet. The full run should wait for them.
+1. **Sentiment targets of the news topics.** Each is in `topics.json`. The six that were open:
 
-1. **Six sentiment targets.**
-   - The topics: Trump–Musk feud, Louvre heist, Zelensky Oval Office, Signalgate, Imane Khelif, Kimmel suspension.
-   - For several of them the choice decides the sign of the result. Attitude toward Zelensky and attitude toward Trump and Vance point in opposite directions.
-2. **Targets of the brand topics.**
-   - Posts about the American Eagle ad mostly discuss Sydney Sweeney and the ad itself, not the brand.
-   - Measuring toward "the campaign or ad" rather than "the brand" may fit what people actually write.
-3. **Posts without text** (2.9%).
-   - Option A: drop them before labeling.
-   - Option B: let the model label them from their emoji or as neutral.
-   - Dropping avoids inflating the neutral share.
-4. **Quote posts.**
-   - Today a quote is labeled without the text it quotes. Many quotes, such as "this.", can't be read without it.
-   - Adding the quoted text as context, as is done for replies, is a small change.
-5. **Human agreement check.**
-   - Have team members label a stratified sample, for example 200 posts across topics, and compare them with the model using `compare_labels.py`.
-   - Someone needs to be chosen as the human labeler.
-6. **Trial before the full run.**
-   - Label 50 posts from each of two or three topics and read them before labeling all ~62,000 posts, about 2,500 batches.
+   | Topic | Target |
+   |---|---|
+   | trump-musk-feud | Elon Musk |
+   | louvre-heist | The Louvre (the museum and its security) |
+   | zelensky-oval-office | Volodymyr Zelensky |
+   | signalgate | Pete Hegseth |
+   | imane-khelif | Imane Khelif |
+   | kimmel-suspension | Jimmy Kimmel |
+
+   Jensen Huang's topic measures attitude toward him personally.
+2. **Brand topics measure the campaign, not the brand.** The project has studied campaigns from the start, and posts discuss the ad or the decision more than the brand. Target and Cracker Barrel had no ad, so their targets are the decision (rolling back DEI) and the rebrand. The wording of all 20 targets is in the table in [dataset-bluesky.md](dataset-bluesky.md).
+3. **Posts without text are dropped** from labeling and from the shares, and kept in the cascades.
+4. **Quotes get the quoted text as context** when the quoted post is already in the crawl. The 14% whose quoted post is missing are labeled without it; no extra crawl.
+5. **Human agreement check.** One person (the project lead) labels 200 posts blind: 10 per topic, shuffled across topics, with seed 2027. `1_data-prep/apify/export_human_sample.py` writes them to `1_data-prep/bluesky/data/labels/human_sample.csv` (gitignored, since it holds post text) with the text, the context, the target and an empty `human_label` column. It refuses to overwrite a file that exists. Cohen's κ against the model comes after labeling. With one human labeler there is no human-human κ.
+6. **Trial before the full run.** 50 posts each from jensen-huang-affair (the main topic), ae-sydney-sweeney (a campaign target) and louvre-heist (an institution, the hardest target to read), then a read-through of the labels and their shares, then the full run.
+
+## Status
+
+- **The trial has not run.** The OpenRouter key in `.env` was rejected (401, "User not found"); a new key is being requested.
+- **Cost is not known yet.** The model page lists $0.10 per million input tokens and $0 output, plus two more charges, including a per-request one, whose amounts the page did not show. The full run is roughly 8–10 million input tokens over 2,427 requests. The trial's charge on the OpenRouter account will give the real figure.
+
+```sh
+python 1_data-prep/apify/label_all_comments.py --source bluesky --topic jensen-huang-affair --topic ae-sydney-sweeney --topic louvre-heist --limit 50
+```

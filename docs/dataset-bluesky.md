@@ -14,30 +14,30 @@ Bluesky also returns who reposted a post, which neither X nor Reddit exposes.
 
 ## Topics
 
-Topics were chosen as globally discussed events with enough English posts, mixing news and brand campaigns, and old and recent events. The window of each topic starts at the event and lasts two to ten weeks. The sentiment target is what labels measure attitude toward. A target marked TBD has not been decided yet; see [labeling.md](labeling.md).
+Topics were chosen as globally discussed events with enough English posts, mixing news and brand campaigns, and old and recent events. The window of each topic starts at the event and lasts two to ten weeks. The sentiment target is what labels measure attitude toward. Brand topics measure attitude toward the campaign or decision, not the brand as a whole; see [labeling.md](labeling.md).
 
 | Topic | Group | Window | Sentiment target | Posts | Replies % | Authors | Reposts |
 |---|---|---|---|---|---|---|---|
 | jensen-huang-affair | news | 2026-10-01 → 2026-12-12 | Jensen Huang | 5,857 | 51 | 4,325 | 11,506 |
-| imane-khelif | news | 2024-08-01 → 2024-08-15 | TBD | 4,690 | 49 | 3,000 | 9,297 |
-| zelensky-oval-office | news | 2025-02-28 → 2025-03-15 | TBD | 4,158 | 62 | 3,470 | 6,656 |
-| ae-sydney-sweeney | brand | 2025-07-23 → 2025-08-25 | American Eagle | 4,010 | 57 | 3,219 | 5,316 |
-| mcdonalds-ai-xmas-ad | brand | 2025-12-05 → 2025-12-13 | McDonald's | 3,905 | 51 | 3,004 | 8,537 |
-| louvre-heist | news | 2025-10-19 → 2025-11-10 | TBD | 3,713 | 41 | 2,956 | 4,333 |
+| imane-khelif | news | 2024-08-01 → 2024-08-15 | Imane Khelif | 4,690 | 49 | 3,000 | 9,297 |
+| zelensky-oval-office | news | 2025-02-28 → 2025-03-15 | Volodymyr Zelensky | 4,158 | 62 | 3,470 | 6,656 |
+| ae-sydney-sweeney | brand | 2025-07-23 → 2025-08-25 | American Eagle's 'Sydney Sweeney Has Great Jeans' ad campaign | 4,010 | 57 | 3,219 | 5,316 |
+| mcdonalds-ai-xmas-ad | brand | 2025-12-05 → 2025-12-13 | McDonald's AI-generated Christmas ad | 3,905 | 51 | 3,004 | 8,537 |
+| louvre-heist | news | 2025-10-19 → 2025-11-10 | The Louvre (the museum and its security) | 3,713 | 41 | 2,956 | 4,333 |
 | swift-kelce-engagement | news | 2025-08-26 → 2025-09-15 | Taylor Swift and Travis Kelce | 3,248 | 47 | 2,401 | 1,810 |
-| trump-musk-feud | news | 2025-06-05 → 2025-06-25 | TBD | 3,100 | 57 | 2,025 | 3,012 |
+| trump-musk-feud | news | 2025-06-05 → 2025-06-25 | Elon Musk | 3,100 | 57 | 2,025 | 3,012 |
 | olympics-opening-ceremony | news | 2024-07-26 → 2024-08-10 | Paris 2024 opening ceremony | 3,019 | 44 | 2,058 | 2,230 |
-| signalgate | news | 2025-03-24 → 2025-04-10 | TBD | 2,769 | 53 | 2,181 | 4,445 |
+| signalgate | news | 2025-03-24 → 2025-04-10 | Pete Hegseth | 2,769 | 53 | 2,181 | 4,445 |
 | astronomer-kiss-cam | news | 2025-07-16 → 2025-08-10 | Andy Byron (Astronomer CEO) | 2,745 | 42 | 2,163 | 1,752 |
-| kimmel-suspension | news | 2025-09-17 → 2025-10-05 | TBD | 2,683 | 45 | 2,110 | 3,956 |
-| cracker-barrel-logo | brand | 2025-08-18 → 2025-09-15 | Cracker Barrel | 2,585 | 60 | 2,104 | 4,034 |
-| jaguar-copy-nothing | brand | 2024-11-18 → 2024-12-20 | Jaguar | 2,578 | 58 | 1,845 | 417 |
+| kimmel-suspension | news | 2025-09-17 → 2025-10-05 | Jimmy Kimmel | 2,683 | 45 | 2,110 | 3,956 |
+| cracker-barrel-logo | brand | 2025-08-18 → 2025-09-15 | Cracker Barrel's logo and restaurant rebrand | 2,585 | 60 | 2,104 | 4,034 |
+| jaguar-copy-nothing | brand | 2024-11-18 → 2024-12-20 | Jaguar's 'Copy Nothing' rebrand and ad | 2,578 | 58 | 1,845 | 417 |
 | pope-leo-election | news | 2025-05-08 → 2025-05-31 | Pope Leo XIV | 2,393 | 50 | 1,957 | 2,353 |
-| duolingo-owl-death | brand | 2025-02-10 → 2025-03-10 | Duolingo | 2,350 | 48 | 1,876 | 1,110 |
-| target-dei-rollback | brand | 2025-01-24 → 2025-02-28 | Target | 2,330 | 46 | 1,881 | 2,887 |
+| duolingo-owl-death | brand | 2025-02-10 → 2025-03-10 | Duolingo's 'Duo the owl died' marketing stunt | 2,350 | 48 | 1,876 | 1,110 |
+| target-dei-rollback | brand | 2025-01-24 → 2025-02-28 | Target's decision to roll back its DEI programs | 2,330 | 46 | 1,881 | 2,887 |
 | crowdstrike-outage | news | 2024-07-19 → 2024-08-05 | CrowdStrike | 2,277 | 41 | 1,485 | 1,445 |
 | deepseek-r1 | news | 2025-01-20 → 2025-02-10 | DeepSeek | 2,074 | 39 | 1,431 | 604 |
-| coca-cola-ai-ad-2024 | brand | 2024-11-10 → 2024-12-20 | Coca-Cola | 1,745 | 49 | 1,392 | 1,524 |
+| coca-cola-ai-ad-2024 | brand | 2024-11-10 → 2024-12-20 | Coca-Cola's AI-generated 2024 holiday ad | 1,745 | 49 | 1,392 | 1,524 |
 | **Total** | | | | **62,229** | 50 | 78,705 distinct accounts | **77,224** |
 
 Of the posts, 27,576 came from search, 24,539 from reply trees and 10,114 from quotes. 97% are tagged English. Thread and quote posts are not language-filtered, so a few are in other languages. 1,829 posts (2.9%) have no text: they hold only an image, a video or a link.
