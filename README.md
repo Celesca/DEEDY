@@ -4,7 +4,7 @@
 
 DEEDY builds a simulated audience from a campaign's facts, lets LLM-driven key opinion leaders (KOLs) and a larger stochastic public react to it, and then scores the synthetic discourse against authentic Thai comments that the agents never saw. It is a tool for exploring scenarios and finding failure modes. It does not forecast consumer behavior.
 
-![DEEDY pipeline: crawl, evidence split, scenario packet, KOL and public tiers, synthetic trace, held-out evaluation](docs/deedy-pipeline.svg)
+> **Status (2026-12-14):** DEEDY is being remade as a GECCO 2027 paper on evolutionary multi-objective calibration, with a new English Bluesky dataset. See [`docs/`](docs/) for the current state. The rest of this README describes the earlier ISAI-NLP paper.
 
 The key design choice is the **evidence split**. Each campaign's evidence is divided into scenario facts (`S`), which build the simulation, and authentic reactions (`G`), which are held out for scoring. Comments, their summaries, and sentiment proportions from `G` are never put into an agent prompt, so the simulator can't repeat the answers it is graded on.
 
@@ -28,7 +28,7 @@ The evaluation covers five Thai campaigns (Parameter Gelato, KFC Bucket Ware, MK
 | [`MiroFish_App/result/`](MiroFish_App/result/) | The first (31 August) version's outputs (Qwen3 8B, 80-comment reference), kept for comparison |
 | [`2_mirofish/`](2_mirofish/) | Earlier MiroFish fork with an architecture guide and the first DEEDY Thai core |
 | [`paper_plan/paper/`](paper_plan/paper/) | Paper sources. The current version is `25-10-2026.tex` with `supplementary.tex`; `31-8-2026.tex` is the first version |
-| [`docs/`](docs/) | The pipeline diagram above (HTML source and SVG), [`prompts.md`](docs/prompts.md) (every prompt, verified against the run logs), and [`CHANGES.md`](docs/CHANGES.md) (what changed since the first version) |
+| [`docs/`](docs/) | Current documentation: project overview, the Bluesky dataset, labeling, and the archived Thai dataset |
 
 DEEDY adapts [MiroFish](https://mirofish.homes/blog/mirofish-project), which turns seed documents into a GraphRAG-grounded world and runs [OASIS](https://github.com/camel-ai/oasis) social interactions. The scored experiments call the generator models directly with a fixed scenario packet. They don't use the full GraphRAG/OASIS runtime, which serves the interactive application.
 
@@ -83,7 +83,7 @@ These scripts read stored outputs and write CSVs next to them. Run them from `Mi
 | `python -m experiments.judge_cluster_ci` | Judge metrics with pair-, campaign–seed-, and campaign-clustered CIs |
 | `python -m experiments.seed_reliability` | How well campaign-level JSD reproduces across seeds (ICC) |
 | `python -m experiments.label_agreement` | Agreement (Cohen's kappa) between the judge's and the reference's sentiment labels |
-| `python -m experiments.dump_prompts` | Rebuilds every prompt, checks it against the logged hash, and writes `docs/prompts.md` |
+| `python -m experiments.dump_prompts` | Rebuilds every prompt, checks it against the logged hash, and writes them to `--out` (default `docs/prompts.md`) |
 
 Add `--summary <csv>` to `paired_contrast_ci` to rescore every run against a different sentiment reference without calling a model again.
 
