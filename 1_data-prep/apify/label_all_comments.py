@@ -1,18 +1,24 @@
-"""Label the sentiment of every crawled comment through OpenRouter.
+"""Label the sentiment of every crawled comment or post through OpenRouter.
 
-llm_prelabel.py labels only the first 80 comments per campaign and rescales the
-counts to the full topic size. This script labels all comments individually so
-the reference distribution used for sentiment JSD rests on the whole corpus.
+Two sources:
+- thai (default): the archived Thai campaign comments in data/social_comments_crawled.jsonl.
+- bluesky: every post in 1_data-prep/bluesky/data/<topic>/posts.jsonl. Each topic's
+  sentiment target comes from 1_data-prep/bluesky/topics.json; posts are labeled
+  toward that target, with a fourth label, "irrelevant", for posts that are not about
+  the topic. A reply carries its parent's text as context.
 
-Outputs (resumable; rerun to fill gaps):
-- data/comment_sentiment_labels.jsonl  one row per comment (no author or text)
-- data/campaign_sentiment_summary_full.csv  same columns as
-  campaign_sentiment_summary.csv, usable as --summary for the experiment runners
+Outputs (resumable; rerun to fill gaps). Rows hold no author or text.
+- thai:    data/comment_sentiment_labels.jsonl and data/campaign_sentiment_summary_full.csv
+- bluesky: 1_data-prep/bluesky/data/labels/post_sentiment_labels.jsonl and
+           1_data-prep/bluesky/data/labels/topic_sentiment_summary.csv (gitignored)
+The summary CSV has the same ratio columns for both sources; for bluesky the ratios
+are over relevant posts only.
 
 Usage:
-  OPENROUTER_API_KEY=... python label_all_comments.py            # label + summarize
-  python label_all_comments.py --summarize-only                   # no API calls
-  python label_all_comments.py --dry-run                          # print plan only
+  python label_all_comments.py                                    # thai: label + summarize
+  python label_all_comments.py --source bluesky --dry-run         # plan only, no API calls
+  python label_all_comments.py --source bluesky --topic jaguar-copy-nothing --limit 50
+  python label_all_comments.py --source bluesky --summarize-only  # no API calls
 """
 
 from __future__ import annotations
@@ -29,23 +35,72 @@ import urllib.error
 import urllib.request
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
 
 DATA = Path(__file__).parent / "data"
-SENTIMENTS = ("positive", "neutral", "negative")
+BLUESKY = Path(__file__).resolve().parents[1] / "bluesky"
 DEFAULT_MODEL = "openai/gpt-6-luna-decisions"
-PROMPT_VERSION = "deedy-comment-sentiment-v1"
 URL_RE = re.compile(r"(?i)\b(?:https?://|www\.)\S+")
 MENTION_RE = re.compile(r"(?<!\w)@[A-Za-z0-9_.-]+")
 
-SYSTEM = """You label the sentiment of Thai social-media comments about a marketing campaign.
+
+@dataclass(frozen=True)
+class Spec:
+    """What one source is labeled for: label set, criteria and prompts."""
+
+    prompt_version: str
+    criteria: dict[str, str]  # label -> description, in output order
+    sentiments: tuple[str, ...]  # the labels that count toward the sentiment ratios
+    system: str
+    instructions: str  # per-item instruction for the Decisions API; {qid} is replaced
+
+    @property
+    def labels(self) -> tuple[str, ...]:
+        return tuple(self.criteria)
+
+
+THAI = Spec(
+    prompt_version="deedy-comment-sentiment-v1",
+    criteria={
+        "positive": "praise, desire to buy, enjoyment, support",
+        "neutral": "question, tagging a friend, information, off-topic, or no clear attitude",
+        "negative": "complaint, criticism, mockery, distrust, anger",
+    },
+    sentiments=("positive", "neutral", "negative"),
+    system="""You label the sentiment of Thai social-media comments about a marketing campaign.
 For each comment, decide the commenter's attitude toward the campaign, brand, or product:
 - positive: praise, desire to buy, enjoyment, support
 - negative: complaint, criticism, mockery, distrust, anger
 - neutral: questions, tagging friends, information, off-topic, or no clear attitude
 Read sarcasm and Thai slang by intent, not surface words. Emoji-only comments count by their evident tone.
-Return one JSON object {"labels": [{"id": <id>, "sentiment": "positive|neutral|negative"}, ...]} covering every id, and nothing else."""
+Return one JSON object {"labels": [{"id": <id>, "sentiment": "positive|neutral|negative"}, ...]} covering every id, and nothing else.""",
+    instructions="Sentiment of comment [{qid}] toward the campaign, brand, or product. "
+                 "Judge sarcasm and Thai slang by intent; judge emoji-only comments by evident tone.",
+)
+
+BLUESKY_SPEC = Spec(
+    prompt_version="deedy-bluesky-sentiment-v1",
+    criteria={
+        "positive": "approval, praise, support, sympathy or enjoyment toward the target",
+        "neutral": "about the topic but no clear attitude toward the target: news, questions, jokes without a stance",
+        "negative": "criticism, mockery, anger, distrust or disgust toward the target",
+        "irrelevant": "not about the topic at all (another meaning of the keyword, spam, an unrelated thread)",
+    },
+    sentiments=("positive", "neutral", "negative"),
+    system="""You label English Bluesky posts about a news topic or brand campaign.
+Each request names the topic and the sentiment target. For each post, decide the author's attitude toward that target:
+- positive: approval, praise, support, sympathy or enjoyment toward the target
+- negative: criticism, mockery, anger, distrust or disgust toward the target
+- neutral: about the topic but no clear attitude toward the target (news, questions, jokes without a stance)
+- irrelevant: not about the topic at all (another meaning of the keyword, spam, an unrelated thread)
+A post marked "replying to" answers that text: read the reply in that context.
+Read sarcasm and irony by intent, not surface words. Emoji-only posts count by their evident tone.
+Return one JSON object {"labels": [{"id": <id>, "sentiment": "positive|neutral|negative|irrelevant"}, ...]} covering every id, and nothing else.""",
+    instructions="Attitude of post [{qid}] toward the sentiment target, or irrelevant if it is not about the topic. "
+                 "Read a reply in the context of the text it answers; judge sarcasm by intent.",
+)
 
 
 def load_root_env() -> None:
@@ -64,13 +119,13 @@ def sha256(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
-def clean(text: str) -> str:
+def clean(text: str, limit: int = 500) -> str:
     text = MENTION_RE.sub("@user", URL_RE.sub("[URL]", text))
-    return " ".join(text.split())[:500]
+    return " ".join(text.split())[:limit]
 
 
 def load_comments(path: Path) -> list[dict]:
-    """One row per unique comment; the crawl repeats some comments verbatim (same id and text)."""
+    """Thai: one row per unique comment; the crawl repeats some comments verbatim (same id and text)."""
     rows, seen = [], set()
     for line in path.open(encoding="utf-8"):
         thread = json.loads(line)
@@ -87,15 +142,58 @@ def load_comments(path: Path) -> list[dict]:
                 "platform": thread.get("platform"),
                 "text_sha256": sha256(text),
                 "text": clean(text),
+                "header": f"Campaign: {thread['topic']}",
             })
     return rows
 
 
-CRITERIA = {
-    "positive": "praise, desire to buy, enjoyment, support",
-    "neutral": "question, tagging a friend, information, off-topic, or no clear attitude",
-    "negative": "complaint, criticism, mockery, distrust, anger",
-}
+def read_jsonl(path: Path) -> list[dict]:
+    rows = []
+    for line in path.read_text(encoding="utf-8").splitlines():
+        try:
+            rows.append(json.loads(line))
+        except json.JSONDecodeError:  # a line cut off by an interrupted crawl
+            pass
+    return rows
+
+
+def load_bluesky(data_dir: Path, topics_path: Path, only: list[str]) -> list[dict]:
+    """Bluesky: one row per post. Topics whose sentiment target is still TBD are skipped."""
+    rows = []
+    for topic in json.loads(topics_path.read_text(encoding="utf-8")):
+        slug, target = topic["slug"], topic.get("sentiment_target", "TBD")
+        if only and slug not in only:
+            continue
+        posts_path = data_dir / slug / "posts.jsonl"
+        if not posts_path.exists():
+            print(f"skip {slug}: not crawled", file=sys.stderr)
+            continue
+        if not target or target == "TBD":
+            print(f"skip {slug}: sentiment_target is TBD in {topics_path.name}", file=sys.stderr)
+            continue
+        posts = read_jsonl(posts_path)
+        text_of = {p["post_id"]: p.get("text") or "" for p in posts}
+        header = f"Topic: {slug}\nSentiment target: {target}"
+        for post in posts:
+            text = (post.get("text") or "").strip()
+            parent = text_of.get(post.get("parent_id") or "")
+            rows.append({
+                "key": post["post_id"],
+                "topic": slug,
+                "platform": "Bluesky",
+                "text_sha256": sha256(text),
+                "text": clean(text),
+                "context": clean(parent, 200) if parent else "",
+                "header": header,
+            })
+    return rows
+
+
+def render(qid: str, row: dict) -> str:
+    line = f"[{qid}] {row['text'] or '(empty)'}"
+    if row.get("context"):
+        line += f"\n    (replying to: {row['context']})"
+    return line
 
 
 def post_json(url: str, payload: dict, key: str) -> dict:
@@ -112,19 +210,13 @@ def post_json(url: str, payload: dict, key: str) -> dict:
         return json.loads(response.read())
 
 
-def call_decisions(batch: list[dict], *, key: str, base_url: str, model: str, retries: int = 4) -> dict[str, dict]:
-    """Decisions API: one choice question per comment; returns label plus probabilities."""
+def call_decisions(batch: list[dict], *, spec: Spec, key: str, base_url: str, model: str,
+                   retries: int = 4) -> dict[str, dict]:
+    """Decisions API: one choice question per item; returns label plus probabilities."""
     numbered = {f"c{i}": row for i, row in enumerate(batch)}
-    state = f"Campaign: {batch[0]['topic']}\n" + "\n".join(
-        f"[{qid}] {row['text'] or '(empty)'}" for qid, row in numbered.items()
-    )
+    state = batch[0]["header"] + "\n" + "\n".join(render(qid, row) for qid, row in numbered.items())
     questions = {
-        qid: {
-            "type": "choice",
-            "instructions": f"Sentiment of comment [{qid}] toward the campaign, brand, or product. "
-                            "Judge sarcasm and Thai slang by intent; judge emoji-only comments by evident tone.",
-            "criteria": CRITERIA,
-        }
+        qid: {"type": "choice", "instructions": spec.instructions.format(qid=qid), "criteria": spec.criteria}
         for qid in numbered
     }
     url = base_url.rstrip("/").removesuffix("/v1") + "/alpha/decisions"
@@ -134,7 +226,7 @@ def call_decisions(batch: list[dict], *, key: str, base_url: str, model: str, re
             out = {
                 row["key"]: {"sentiment": answers[qid]["choice"], "probabilities": answers[qid]["probabilities"]}
                 for qid, row in numbered.items()
-                if answers.get(qid, {}).get("choice") in SENTIMENTS
+                if answers.get(qid, {}).get("choice") in spec.labels
             }
             if len(out) == len(batch):
                 return out
@@ -154,14 +246,13 @@ def call_decisions(batch: list[dict], *, key: str, base_url: str, model: str, re
     return {}
 
 
-def call_openrouter(batch: list[dict], *, key: str, base_url: str, model: str, retries: int = 4) -> dict[str, str]:
+def call_openrouter(batch: list[dict], *, spec: Spec, key: str, base_url: str, model: str,
+                    retries: int = 4) -> dict[str, str]:
     numbered = {str(i): row for i, row in enumerate(batch)}
-    user = f"Campaign: {batch[0]['topic']}\n\n" + "\n".join(
-        f"[{i}] {row['text'] or '(empty)'}" for i, row in numbered.items()
-    )
+    user = batch[0]["header"] + "\n\n" + "\n".join(render(i, row) for i, row in numbered.items())
     payload = {
         "model": model,
-        "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}],
+        "messages": [{"role": "system", "content": spec.system}, {"role": "user", "content": user}],
         "temperature": 0,
         "seed": int(sha256(batch[0]["key"])[:8], 16),
         "response_format": {"type": "json_object"},
@@ -195,7 +286,7 @@ def call_openrouter(batch: list[dict], *, key: str, base_url: str, model: str, r
             for item in labels:
                 sentiment = str(item.get("sentiment", "")).lower()
                 row = numbered.get(str(item.get("id")))
-                if row and sentiment in SENTIMENTS:
+                if row and sentiment in spec.labels:
                     out[row["key"]] = sentiment
             if len(out) == len(batch):
                 return out
@@ -215,8 +306,10 @@ def call_openrouter(batch: list[dict], *, key: str, base_url: str, model: str, r
     return {}
 
 
-def summarize(comments: list[dict], labels: dict[str, str], out: Path, probs: dict[str, dict] | None = None) -> None:
-    """Hard ratios count argmax labels; Soft_* ratios average label probabilities when available."""
+def summarize(comments: list[dict], labels: dict[str, str], out: Path, spec: Spec,
+              probs: dict[str, dict] | None = None) -> None:
+    """Hard ratios count argmax labels; Soft_* ratios average label probabilities when available.
+    Ratios are over the sentiment labels only, so irrelevant posts don't dilute them."""
     probs = probs or {}
     by_topic: dict[str, Counter] = defaultdict(Counter)
     soft: dict[str, Counter] = defaultdict(Counter)
@@ -225,31 +318,41 @@ def summarize(comments: list[dict], labels: dict[str, str], out: Path, probs: di
         if row["key"] in labels:
             by_topic[row["topic"]][labels[row["key"]]] += 1
         for sentiment, prob in probs.get(row["key"], {}).items():
-            soft[row["topic"]][sentiment] += prob
+            if sentiment in spec.sentiments:
+                soft[row["topic"]][sentiment] += prob
+    extra = [label for label in spec.labels if label not in spec.sentiments]
+    out.parent.mkdir(parents=True, exist_ok=True)
     with out.open("w", newline="", encoding="utf-8-sig") as f:
         w = csv.writer(f)
         w.writerow(["Topic", "Total_Comments", "Positive_Comments", "Neutral_Comments", "Negative_Comments",
                     "Positive_Ratio", "Neutral_Ratio", "Negative_Ratio", "Labeled_Comments",
-                    "Soft_Positive_Ratio", "Soft_Neutral_Ratio", "Soft_Negative_Ratio"])
+                    "Soft_Positive_Ratio", "Soft_Neutral_Ratio", "Soft_Negative_Ratio"]
+                   + [f"{label.capitalize()}_Comments" for label in extra])
         for topic in sorted(totals):
             c = by_topic[topic]
-            n = sum(c.values()) or 1
+            n = sum(c[s] for s in spec.sentiments) or 1
             w.writerow([topic, totals[topic], c["positive"], c["neutral"], c["negative"],
                         round(c["positive"] / n, 4), round(c["neutral"] / n, 4), round(c["negative"] / n, 4),
                         sum(c.values())]
                        + [round(soft[topic][s] / (sum(soft[topic].values()) or 1), 4) if soft[topic] else ""
-                          for s in ("positive", "neutral", "negative")])
+                          for s in ("positive", "neutral", "negative")]
+                       + [c[label] for label in extra])
+            dropped = "".join(f" {label}={c[label]}" for label in extra)
             print(f"{topic}: labeled {sum(c.values())}/{totals[topic]} "
-                  f"pos={c['positive'] / n:.3f} neu={c['neutral'] / n:.3f} neg={c['negative'] / n:.3f}")
+                  f"pos={c['positive'] / n:.3f} neu={c['neutral'] / n:.3f} neg={c['negative'] / n:.3f}{dropped}")
     print(f"wrote {out}")
 
 
 def main() -> None:
     load_root_env()
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--input", type=Path, default=DATA / "social_comments_crawled.jsonl")
-    parser.add_argument("--labels", type=Path, default=DATA / "comment_sentiment_labels.jsonl")
-    parser.add_argument("--summary", type=Path, default=DATA / "campaign_sentiment_summary_full.csv")
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--source", choices=["thai", "bluesky"], default="thai")
+    parser.add_argument("--input", type=Path,
+                        help="thai: comments JSONL; bluesky: crawl data directory (default: the usual location)")
+    parser.add_argument("--labels", type=Path)
+    parser.add_argument("--summary", type=Path)
+    parser.add_argument("--topic", action="append", default=[], help="bluesky: only this topic slug (repeatable)")
+    parser.add_argument("--limit", type=int, help="label at most this many pending items per topic (for trials)")
     parser.add_argument("--model", default=os.environ.get("LABEL_MODEL_NAME") or DEFAULT_MODEL)
     parser.add_argument("--batch-size", type=int, default=25)
     parser.add_argument("--concurrency", type=int, default=6)
@@ -257,34 +360,51 @@ def main() -> None:
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
 
-    comments = load_comments(args.input)
+    if args.source == "thai":
+        spec = THAI
+        comments = load_comments(args.input or DATA / "social_comments_crawled.jsonl")
+        labels_path = args.labels or DATA / "comment_sentiment_labels.jsonl"
+        summary_path = args.summary or DATA / "campaign_sentiment_summary_full.csv"
+    else:
+        spec = BLUESKY_SPEC
+        data_dir = args.input or BLUESKY / "data"
+        comments = load_bluesky(data_dir, BLUESKY / "topics.json", args.topic)
+        labels_path = args.labels or data_dir / "labels" / "post_sentiment_labels.jsonl"
+        summary_path = args.summary or data_dir / "labels" / "topic_sentiment_summary.csv"
+
     labels: dict[str, str] = {}
     probs: dict[str, dict] = {}
-    if args.labels.exists():
-        for line in args.labels.open(encoding="utf-8"):
+    if labels_path.exists():
+        for line in labels_path.open(encoding="utf-8"):
             row = json.loads(line)
-            if row.get("model") == args.model and row.get("prompt_version") == PROMPT_VERSION:
+            if row.get("model") == args.model and row.get("prompt_version") == spec.prompt_version:
                 labels[row["key"]] = row["sentiment"]
                 if row.get("probabilities"):
                     probs[row["key"]] = row["probabilities"]
     pending = [row for row in comments if row["key"] not in labels]
     batches: list[list[dict]] = []
     for topic in sorted({row["topic"] for row in pending}):
-        rows = [row for row in pending if row["topic"] == topic]
+        rows = [row for row in pending if row["topic"] == topic][: args.limit]
         batches += [rows[i:i + args.batch_size] for i in range(0, len(rows), args.batch_size)]
-    print(f"comments={len(comments)} labeled={len(labels)} pending={len(pending)} batches={len(batches)} model={args.model}")
+    queued = sum(len(b) for b in batches)
+    print(f"source={args.source} items={len(comments)} labeled={len(labels)} pending={len(pending)} "
+          f"queued={queued} batches={len(batches)} model={args.model}")
 
     if args.dry_run:
+        if batches:
+            print("\n--- first request, as the model sees it ---")
+            print(batches[0][0]["header"] + "\n" + "\n".join(render(str(i), r) for i, r in enumerate(batches[0][:5])))
         return
-    if pending and not args.summarize_only:
+    if batches and not args.summarize_only:
         key = os.environ.get("OPENROUTER_API_KEY") or os.environ.get("LLM_API_KEY")
         if not key:
             sys.exit("OPENROUTER_API_KEY is required (or use --summarize-only)")
         base_url = os.environ.get("LLM_BASE_URL", "https://openrouter.ai/api/v1")
+        labels_path.parent.mkdir(parents=True, exist_ok=True)
         lock = Lock()
-        with ThreadPoolExecutor(max_workers=args.concurrency) as pool, args.labels.open("a", encoding="utf-8") as sink:
+        with ThreadPoolExecutor(max_workers=args.concurrency) as pool, labels_path.open("a", encoding="utf-8") as sink:
             call = call_decisions if args.model.endswith("-decisions") else call_openrouter
-            futures = [pool.submit(call, b, key=key, base_url=base_url, model=args.model) for b in batches]
+            futures = [pool.submit(call, b, spec=spec, key=key, base_url=base_url, model=args.model) for b in batches]
             by_key = {row["key"]: row for row in pending}
             for done, future in enumerate(as_completed(futures), 1):
                 result = future.result()
@@ -296,7 +416,7 @@ def main() -> None:
                             "key": comment_key, "topic": row["topic"], "platform": row["platform"],
                             "text_sha256": row["text_sha256"], "sentiment": answer["sentiment"],
                             "probabilities": answer.get("probabilities"),
-                            "model": args.model, "prompt_version": PROMPT_VERSION,
+                            "model": args.model, "prompt_version": spec.prompt_version,
                         }, ensure_ascii=False) + "\n")
                         labels[comment_key] = answer["sentiment"]
                         if answer.get("probabilities"):
@@ -304,7 +424,7 @@ def main() -> None:
                     sink.flush()
                 if done % 20 == 0:
                     print(f"{done}/{len(batches)} batches")
-    summarize(comments, labels, args.summary, probs)
+    summarize(comments, labels, summary_path, spec, probs)
 
 
 if __name__ == "__main__":
