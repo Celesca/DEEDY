@@ -5,7 +5,9 @@ Two sources:
 - bluesky: every post in 1_data-prep/bluesky/data/<topic>/posts.jsonl. Each topic's
   sentiment target comes from 1_data-prep/bluesky/topics.json; posts are labeled
   toward that target, with a fourth label, "irrelevant", for posts that are not about
-  the topic. A reply carries its parent's text as context.
+  the topic. A reply carries its parent's text as context, and a quote the text of the
+  post it quotes when that post was crawled. Posts with no text are
+  not labeled and do not count toward the ratios; they stay in the cascade.
 
 Outputs (resumable; rerun to fill gaps). Rows hold no author or text.
 - thai:    data/comment_sentiment_labels.jsonl and data/campaign_sentiment_summary_full.csv
@@ -95,11 +97,11 @@ Each request names the topic and the sentiment target. For each post, decide the
 - negative: criticism, mockery, anger, distrust or disgust toward the target
 - neutral: about the topic but no clear attitude toward the target (news, questions, jokes without a stance)
 - irrelevant: not about the topic at all (another meaning of the keyword, spam, an unrelated thread)
-A post marked "replying to" answers that text: read the reply in that context.
+A post marked "replying to" answers that text, and a post marked "quoting" comments on that text: read the post in that context.
 Read sarcasm and irony by intent, not surface words. Emoji-only posts count by their evident tone.
 Return one JSON object {"labels": [{"id": <id>, "sentiment": "positive|neutral|negative|irrelevant"}, ...]} covering every id, and nothing else.""",
     instructions="Attitude of post [{qid}] toward the sentiment target, or irrelevant if it is not about the topic. "
-                 "Read a reply in the context of the text it answers; judge sarcasm by intent.",
+                 "Read a reply or quote in the context of the text it answers or quotes; judge sarcasm by intent.",
 )
 
 
@@ -158,7 +160,7 @@ def read_jsonl(path: Path) -> list[dict]:
 
 
 def load_bluesky(data_dir: Path, topics_path: Path, only: list[str]) -> list[dict]:
-    """Bluesky: one row per post. Topics whose sentiment target is still TBD are skipped."""
+    """Bluesky: one row per post with text. Topics whose sentiment target is still TBD are skipped."""
     rows = []
     for topic in json.loads(topics_path.read_text(encoding="utf-8")):
         slug, target = topic["slug"], topic.get("sentiment_target", "TBD")
@@ -176,7 +178,10 @@ def load_bluesky(data_dir: Path, topics_path: Path, only: list[str]) -> list[dic
         header = f"Topic: {slug}\nSentiment target: {target}"
         for post in posts:
             text = (post.get("text") or "").strip()
+            if not text:  # image/video-only or bare quote: nothing for the model to read
+                continue
             parent = text_of.get(post.get("parent_id") or "")
+            quoted = text_of.get(post.get("quote_of") or "")
             rows.append({
                 "key": post["post_id"],
                 "topic": slug,
@@ -184,6 +189,7 @@ def load_bluesky(data_dir: Path, topics_path: Path, only: list[str]) -> list[dic
                 "text_sha256": sha256(text),
                 "text": clean(text),
                 "context": clean(parent, 200) if parent else "",
+                "quoting": clean(quoted, 200) if quoted else "",
                 "header": header,
             })
     return rows
@@ -193,6 +199,8 @@ def render(qid: str, row: dict) -> str:
     line = f"[{qid}] {row['text'] or '(empty)'}"
     if row.get("context"):
         line += f"\n    (replying to: {row['context']})"
+    if row.get("quoting"):
+        line += f"\n    (quoting: {row['quoting']})"
     return line
 
 
