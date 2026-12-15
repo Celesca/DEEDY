@@ -83,7 +83,7 @@ Return one JSON object {"labels": [{"id": <id>, "sentiment": "positive|neutral|n
 )
 
 BLUESKY_SPEC = Spec(
-    prompt_version="deedy-bluesky-sentiment-v1",
+    prompt_version="deedy-bluesky-sentiment-v2",
     criteria={
         "positive": "approval, praise, support, sympathy or enjoyment toward the target",
         "neutral": "about the topic but no clear attitude toward the target: news, questions, jokes without a stance",
@@ -159,6 +159,14 @@ def read_jsonl(path: Path) -> list[dict]:
     return rows
 
 
+def topic_header(topic: dict) -> str:
+    """The state's opening lines for one topic: its slug, sentiment target and event background."""
+    header = f"Topic: {topic['slug']}\nSentiment target: {topic['sentiment_target']}"
+    if topic.get("background"):
+        header += f"\nBackground: {topic['background']}"
+    return header
+
+
 def load_bluesky(data_dir: Path, topics_path: Path, only: list[str]) -> list[dict]:
     """Bluesky: one row per post with text. Topics whose sentiment target is still TBD are skipped."""
     rows = []
@@ -175,7 +183,7 @@ def load_bluesky(data_dir: Path, topics_path: Path, only: list[str]) -> list[dic
             continue
         posts = read_jsonl(posts_path)
         text_of = {p["post_id"]: p.get("text") or "" for p in posts}
-        header = f"Topic: {slug}\nSentiment target: {target}"
+        header = topic_header(topic)
         for post in posts:
             text = (post.get("text") or "").strip()
             if not text:  # image/video-only or bare quote: nothing for the model to read
