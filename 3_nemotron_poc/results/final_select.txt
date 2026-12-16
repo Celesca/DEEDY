@@ -1,0 +1,9 @@
+with hassle cross-model r: 1 appraisal 0.45 | mean of 5 0.495 | same model split-half [np.float64(0.843), np.float64(0.935)]
+without hassle cross-model r: 1 appraisal 0.496 | mean of 5 0.54 | same model split-half [np.float64(0.851), np.float64(0.935)]
+persona 0 {'r_persona': 0.416, 'r_persona_indep': 0.234, 'Q_neg': 0.254, 'Q_gap': 0.098, 'Q_jsd': 0.152, 'Q_neg_indep': 0.432, 'Q_jsd_indep': 0.161, 'Q_score~text_indep': 0.625, 'G_neg': 0.262, 'G_gap': 0.098, 'G_jsd': 0.149, 'G_neg_indep': 0.414, 'G_jsd_indep': 0.167, 'G_score~text_indep': 0.533}
+persona 0.25 {'r_persona': 0.352, 'r_persona_indep': 0.192, 'Q_neg': 0.255, 'Q_gap': 0.098, 'Q_jsd': 0.154, 'Q_neg_indep': 0.432, 'Q_jsd_indep': 0.165, 'Q_score~text_indep': 0.6, 'G_neg': 0.263, 'G_gap': 0.099, 'G_jsd': 0.149, 'G_neg_indep': 0.413, 'G_jsd_indep': 0.167, 'G_score~text_indep': 0.508}
+persona 0.5 {'r_persona': 0.281, 'r_persona_indep': 0.155, 'Q_neg': 0.255, 'Q_gap': 0.098, 'Q_jsd': 0.154, 'Q_neg_indep': 0.434, 'Q_jsd_indep': 0.168, 'Q_score~text_indep': 0.554, 'G_neg': 0.264, 'G_gap': 0.1, 'G_jsd': 0.148, 'G_neg_indep': 0.417, 'G_jsd_indep': 0.167, 'G_score~text_indep': 0.474}
+persona 1 {'r_persona': 0.178, 'r_persona_indep': 0.103, 'Q_neg': 0.254, 'Q_gap': 0.099, 'Q_jsd': 0.156, 'Q_neg_indep': 0.433, 'Q_jsd_indep': 0.169, 'Q_score~text_indep': 0.443, 'G_neg': 0.265, 'G_gap': 0.1, 'G_jsd': 0.148, 'G_neg_indep': 0.417, 'G_jsd_indep': 0.165, 'G_score~text_indep': 0.404}
+random 0 {'r_persona': -0.004, 'r_persona_indep': 0.008, 'Q_neg': 0.253, 'Q_gap': 0.103, 'Q_jsd': 0.158, 'Q_neg_indep': 0.433, 'Q_jsd_indep': 0.169, 'Q_score~text_indep': -0.019, 'G_neg': 0.269, 'G_gap': 0.1, 'G_jsd': 0.149, 'G_neg_indep': 0.415, 'G_jsd_indep': 0.163, 'G_score~text_indep': 0.007}
+indep labeller: real neg [0.58 0.43 0.51 0.3  0.6 ] 0.484 LOO jsd 0.123 uniform 0.23
+sd 0, independent labeller: r 0.255 perm p 0.0

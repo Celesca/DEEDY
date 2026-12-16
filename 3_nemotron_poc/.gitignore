@@ -1,0 +1,19 @@
+# caches and the dataset itself (download from Hugging Face)
+__pycache__/
+.pytest_cache/
+data/raw/
+
+# raw runs: large, and several hold real comments as style samples. Shareable exports are in results/public/
+results/*.jsonl
+!results/appraisal_*.jsonl
+results/superseded/
+results/smoke/
+results/*.log
+results/*.err
+results/quick_look_*.txt
+results/handcheck_sample.csv
+
+# real comments are never committed
+en/data/comments*
+en/results/*.log
+reviews/slides_9p_source/

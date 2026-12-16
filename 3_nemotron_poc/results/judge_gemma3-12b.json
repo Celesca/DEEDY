@@ -1,0 +1,232 @@
+[
+ {
+  "judge": "gemma3-12b",
+  "model": "gemma3-12b",
+  "arm": "R_base",
+  "pairs": 200,
+  "realism": 0.735,
+  "lo": 0.685,
+  "hi": 0.785,
+  "consistent": 0.76
+ },
+ {
+  "judge": "gemma3-12b",
+  "model": "gemma3-12b",
+  "arm": "R_full",
+  "pairs": 200,
+  "realism": 0.62,
+  "lo": 0.5674375,
+  "hi": 0.675,
+  "consistent": 0.68
+ },
+ {
+  "judge": "gemma3-12b",
+  "model": "gemma3-12b",
+  "arm": "R_full_deedy",
+  "pairs": 200,
+  "realism": 0.63,
+  "lo": 0.5725,
+  "hi": 0.685,
+  "consistent": 0.75
+ },
+ {
+  "judge": "gemma3-12b",
+  "model": "gemma3-12b",
+  "arm": "R_full_none",
+  "pairs": 200,
+  "realism": 0.615,
+  "lo": 0.5575,
+  "hi": 0.6725624999999996,
+  "consistent": 0.76
+ },
+ {
+  "judge": "gemma3-12b",
+  "model": "gemma3-12b",
+  "arm": "R_full_us",
+  "pairs": 200,
+  "realism": 0.655,
+  "lo": 0.5975,
+  "hi": 0.71,
+  "consistent": 0.74
+ },
+ {
+  "judge": "gemma3-12b",
+  "model": "gemma3-12b",
+  "arm": "R_state",
+  "pairs": 200,
+  "realism": 0.73,
+  "lo": 0.6775,
+  "hi": 0.78,
+  "consistent": 0.74
+ },
+ {
+  "judge": "gemma3-12b",
+  "model": "gemma3-12b",
+  "arm": "R_style",
+  "pairs": 200,
+  "realism": 0.6825,
+  "lo": 0.6274375,
+  "hi": 0.7375,
+  "consistent": 0.745
+ },
+ {
+  "judge": "gemma3-12b",
+  "model": "gemma3-12b",
+  "arm": "deedy8",
+  "pairs": 200,
+  "realism": 0.6325,
+  "lo": 0.575,
+  "hi": 0.6900624999999996,
+  "consistent": 0.745
+ },
+ {
+  "judge": "gemma3-12b",
+  "model": "gemma3-12b",
+  "arm": "nemo_th",
+  "pairs": 200,
+  "realism": 0.5625,
+  "lo": 0.5075,
+  "hi": 0.62,
+  "consistent": 0.655
+ },
+ {
+  "judge": "gemma3-12b",
+  "model": "gemma3-12b",
+  "arm": "nemo_us",
+  "pairs": 200,
+  "realism": 0.495,
+  "lo": 0.435,
+  "hi": 0.555,
+  "consistent": 0.77
+ },
+ {
+  "judge": "gemma3-12b",
+  "model": "gemma3-12b",
+  "arm": "none_att",
+  "pairs": 198,
+  "realism": 0.5126262626262627,
+  "lo": 0.45707070707070707,
+  "hi": 0.5682449494949492,
+  "consistent": 0.6818181818181818
+ },
+ {
+  "judge": "gemma3-12b",
+  "model": "qwen3-8b",
+  "arm": "R_base",
+  "pairs": 200,
+  "realism": 0.805,
+  "lo": 0.7575,
+  "hi": 0.8475,
+  "consistent": 0.79
+ },
+ {
+  "judge": "gemma3-12b",
+  "model": "qwen3-8b",
+  "arm": "R_full",
+  "pairs": 200,
+  "realism": 0.71,
+  "lo": 0.655,
+  "hi": 0.7625,
+  "consistent": 0.75
+ },
+ {
+  "judge": "gemma3-12b",
+  "model": "qwen3-8b",
+  "arm": "R_full_deedy",
+  "pairs": 200,
+  "realism": 0.6775,
+  "lo": 0.62,
+  "hi": 0.7325,
+  "consistent": 0.765
+ },
+ {
+  "judge": "gemma3-12b",
+  "model": "qwen3-8b",
+  "arm": "R_full_none",
+  "pairs": 200,
+  "realism": 0.65,
+  "lo": 0.59,
+  "hi": 0.7025,
+  "consistent": 0.73
+ },
+ {
+  "judge": "gemma3-12b",
+  "model": "qwen3-8b",
+  "arm": "R_full_us",
+  "pairs": 200,
+  "realism": 0.6625,
+  "lo": 0.605,
+  "hi": 0.7175,
+  "consistent": 0.755
+ },
+ {
+  "judge": "gemma3-12b",
+  "model": "qwen3-8b",
+  "arm": "R_state",
+  "pairs": 200,
+  "realism": 0.8,
+  "lo": 0.755,
+  "hi": 0.845,
+  "consistent": 0.8
+ },
+ {
+  "judge": "gemma3-12b",
+  "model": "qwen3-8b",
+  "arm": "R_style",
+  "pairs": 200,
+  "realism": 0.7325,
+  "lo": 0.68,
+  "hi": 0.7825,
+  "consistent": 0.785
+ },
+ {
+  "judge": "gemma3-12b",
+  "model": "qwen3-8b",
+  "arm": "deedy8",
+  "pairs": 200,
+  "realism": 0.3825,
+  "lo": 0.325,
+  "hi": 0.44,
+  "consistent": 0.735
+ },
+ {
+  "judge": "gemma3-12b",
+  "model": "qwen3-8b",
+  "arm": "nemo_th",
+  "pairs": 200,
+  "realism": 0.39,
+  "lo": 0.3325,
+  "hi": 0.45,
+  "consistent": 0.74
+ },
+ {
+  "judge": "gemma3-12b",
+  "model": "qwen3-8b",
+  "arm": "nemo_th_att",
+  "pairs": 200,
+  "realism": 0.3225,
+  "lo": 0.27,
+  "hi": 0.3775,
+  "consistent": 0.745
+ },
+ {
+  "judge": "gemma3-12b",
+  "model": "qwen3-8b",
+  "arm": "nemo_us",
+  "pairs": 200,
+  "realism": 0.395,
+  "lo": 0.34,
+  "hi": 0.4575,
+  "consistent": 0.72
+ },
+ {
+  "judge": "gemma3-12b",
+  "model": "qwen3-8b",
+  "arm": "none_att",
+  "pairs": 200,
+  "realism": 0.34,
+  "lo": 0.285,
+  "hi": 0.395,
+  "consistent": 0.74
+ }
+]

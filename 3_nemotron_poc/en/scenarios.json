@@ -1,0 +1,143 @@
+[
+ {
+  "name": "Jeep: Owner's Manual",
+  "video_id": "cDn_uFEXGXk",
+  "baseline_message": "A two-minute Jeep film with actor Harrison Ford. He says life does not come with an owner's manual, so people get to write their own story. He talks about freedom and about choosing what makes you happy. He drives a Jeep Wrangler 4xe, a plug-in hybrid, and jokes that it makes him happy even though his name is Ford.",
+  "scenario_details": {
+   "category": "car brand film",
+   "format": "video ad shown around Super Bowl LIX, February 2025, posted on the brand's YouTube channel",
+   "known_offer": "Jeep Wrangler 4xe and the wider Jeep range",
+   "uncertainties": "price and specifications are not given"
+  },
+  "source_urls": [
+   "https://www.slashgear.com/1784616/jeep-2025-super-bowl-commercial-harrison-ford",
+   "https://moparinsiders.com/harrison-ford-stars-in-jeep-super-bowl-lix-commercial/"
+  ]
+ },
+ {
+  "name": "Budweiser: First Delivery",
+  "video_id": "K0iKgJXy_gk",
+  "baseline_message": "A Budweiser film about a Clydesdale foal that wants to join the adult horses on a beer delivery. It is told it is still too little. The foal then sets out alone and returns a lost keg to a nearby town. The line is: This Bud's For You.",
+  "scenario_details": {
+   "category": "beer brand film",
+   "format": "video ad shown around Super Bowl LIX, February 2025, posted on the brand's YouTube channel",
+   "known_offer": "Budweiser beer",
+   "uncertainties": "no price or promotion is given"
+  },
+  "source_urls": [
+   "https://anheuser-busch.com/newsroom/BudweiserFirstDelivery"
+  ]
+ },
+ {
+  "name": "Google Pixel: Dream Job",
+  "video_id": "-7e6g11BJc0",
+  "baseline_message": "A Google Pixel 9 ad. A father practises for a job interview by talking with Gemini Live, the AI assistant on his phone. Asked about his work experience, he describes raising his daughter, from bedtime stories to dropping her off at college. The AI encourages him and says he is ready.",
+  "scenario_details": {
+   "category": "phone and AI assistant",
+   "format": "video ad shown around Super Bowl LIX, February 2025, posted on the brand's YouTube channel",
+   "known_offer": "Pixel 9 with Gemini Live",
+   "uncertainties": "price and availability are not given"
+  },
+  "source_urls": [
+   "https://blog.google/products/pixel/pixel-ad-dream-job-gemini-live/"
+  ]
+ },
+ {
+  "name": "Disney+: What If",
+  "video_id": "8May3405b_o",
+  "baseline_message": "A Disney+ ad narrated by Josh Gad. He asks what if famous stories had never existed. Elsa, Star Wars droids, Marvel heroes, Bart Simpson and others fade away one by one, and then come back. It says we are lucky to have them.",
+  "scenario_details": {
+   "category": "streaming service",
+   "format": "video ad shown around Super Bowl LIX, February 2025, posted on the brand's YouTube channel",
+   "known_offer": "Disney+ with its film and series library",
+   "uncertainties": "subscription price is not given"
+  },
+  "source_urls": [
+   "https://wdwnt.com/2025/02/disney-super-bowl-ad-asks-what-if-famous-movie-tv-moments-had-never-happened/"
+  ]
+ },
+ {
+  "name": "Doritos: Abduction",
+  "video_id": "sIAnQwiCpRc",
+  "baseline_message": "A Doritos ad made by two fans who won the brand's Crash the Super Bowl contest and its one million dollar prize. A man is eating Doritos at night when aliens try to beam up his bag. They fight over it and end up sharing the chips.",
+  "scenario_details": {
+   "category": "snack",
+   "format": "video ad shown around Super Bowl LIX, February 2025, posted on the brand's YouTube channel",
+   "known_offer": "Doritos chips",
+   "uncertainties": "no price or promotion is given"
+  },
+  "source_urls": [
+   "https://retailwire.com/doritos-names-winner-crash-super-bowl-contest/"
+  ]
+ },
+ {
+  "name": "T-Mobile: T-Satellite",
+  "video_id": "HLw6ZovMpLI",
+  "baseline_message": "A T-Mobile ad announcing satellite texting with Starlink, which lets ordinary phones send texts where there is no cell coverage. The beta is open to everyone, including Verizon and AT&T customers, and is free until July.",
+  "scenario_details": {
+   "category": "mobile network service",
+   "format": "video ad shown around Super Bowl LIX, February 2025, posted on the brand's YouTube channel",
+   "known_offer": "satellite texting beta with Starlink, free until July, open to any carrier",
+   "uncertainties": "the price after the beta and supported phones are not given"
+  },
+  "source_urls": [
+   "https://www.t-mobile.com/news/network/t-mobile-starlink-beta-open-for-all-carriers"
+  ]
+ },
+ {
+  "name": "Reese's: Don't Eat Lava",
+  "video_id": "tU_vZpbnYF4",
+  "baseline_message": "A 30-second comedy ad for Reese's Chocolate Lava Big Cup. At an active volcano, a park ranger warns people not to eat the lava, but fans keep trying to reach it. The ad says to eat the new Reese's cup with a molten chocolate layer instead.",
+  "scenario_details": {
+   "category": "candy",
+   "format": "video ad shown around Super Bowl LIX, February 2025, posted on the brand's YouTube channel",
+   "known_offer": "Reese's Chocolate Lava Big Cup",
+   "uncertainties": "price is not given"
+  },
+  "source_urls": [
+   "https://musebyclios.com/super-bowl/reeses-chocolate-lava-big-cups-flow-into-the-big-game/"
+  ]
+ },
+ {
+  "name": "Stella Artois: The Other David",
+  "video_id": "GAoeGC-eL4I",
+  "baseline_message": "A Stella Artois ad. David Beckham learns that he has a long-lost twin in America called Dave, played by Matt Damon. They meet at a backyard barbecue and bond over chicken wings and Stella. They joke about how famous Beckham is.",
+  "scenario_details": {
+   "category": "beer",
+   "format": "video ad shown around Super Bowl LIX, February 2025, posted on the brand's YouTube channel",
+   "known_offer": "Stella Artois beer",
+   "uncertainties": "no price or promotion is given"
+  },
+  "source_urls": [
+   "https://anheuser-busch.com/newsroom/StellaArtoisSBLIX"
+  ]
+ },
+ {
+  "name": "Lay's: The Little Farmer",
+  "video_id": "gmzklpZFNiE",
+  "baseline_message": "A one-minute Lay's film. A young girl on a family farm finds a small potato that fell off a truck. She plants it, cares for it, and proudly adds the grown potato to the truck that goes to Lay's. The story honours the family farms that grow the potatoes.",
+  "scenario_details": {
+   "category": "snack brand film",
+   "format": "video ad shown around Super Bowl LIX, February 2025, posted on the brand's YouTube channel",
+   "known_offer": "Lay's potato chips",
+   "uncertainties": "no price or promotion is given"
+  },
+  "source_urls": [
+   "https://lbbonline.com/news/taika-waititi-celebrates-little-farmers-big-dreams-in-lay-s-super-bowl-2025-campaign"
+  ]
+ },
+ {
+  "name": "Hims: Sick of the System",
+  "video_id": "iOXWmZbA2Io",
+  "baseline_message": "A one-minute ad from the telehealth company Hims & Hers, set to the song This Is America. It says obesity is America's deadliest epidemic and that the problem is the system, a 160 billion dollar weight loss industry, not our bodies. It then offers its own weight loss medication as affordable and doctor-trusted. Small text says the compounded products are not FDA-approved.",
+  "scenario_details": {
+   "category": "telehealth and weight loss medication",
+   "format": "video ad shown around Super Bowl LIX, February 2025, posted on the brand's YouTube channel",
+   "known_offer": "compounded weight loss medication through Hims & Hers",
+   "uncertainties": "price and side effects are not given"
+  },
+  "source_urls": [
+   "https://www.adsoftheworld.com/campaigns/sick-of-the-system"
+  ]
+ }
+]
