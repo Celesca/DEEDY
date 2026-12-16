@@ -67,3 +67,27 @@ for x, c, n in ((.7, INK, "real"), (.76, NEG, "simulated")): fig.text(x, .652, "
 fig.savefig(F / "who_complains.png", dpi=130); plt.close()
 print("r", [(n, round(float(y), 4)) for n, y, _ in B]); print("sim", np.round(sm, 3), "real", rl)
 for m in M: print(m, {a: round(float(arr(m, a)[:, 0].mean()), 3) for a in ("R_full", "D_random", "E_persona", "E_random")}, {a: csvr[m, a]["neg"][:6] for a in ("R_full", "D_random", "E_persona")})
+
+# 4 pipelines and 5 roadmap: drawn as images because GitHub's diagram renderer often times out
+def canvas(h):
+    fig = plt.figure(figsize=(14, h)); ax = fig.add_axes([0, 0, 1, 1]); ax.set_xlim(0, 14); ax.set_ylim(0, h); ax.axis("off"); return fig, ax
+def box(ax, x, y, w, h, head, body, fc, tc, ec=None, dash=False):
+    ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=.12", fc=fc, ec=ec or fc, lw=1.8, ls=(0, (4, 3)) if dash else "-"))
+    ax.text(x + w / 2, y + h - .27, head, ha="center", va="top", weight="bold", fontsize=15, color=tc); ax.text(x + w / 2, y + h - .68, body, ha="center", va="top", fontsize=12.5, color=tc, linespacing=1.35)
+def arrow(ax, a, b): ax.annotate("", b, a, arrowprops=dict(arrowstyle="-|>", color=MUT, lw=1.8, shrinkA=3, shrinkB=3, mutation_scale=16))
+def result(ax, x, y, w, h, big):
+    ax.add_patch(FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0,rounding_size=.12", fc=NEG, ec=NEG)); ax.text(x + w / 2, y + h * .6, big, ha="center", va="center", weight="bold", fontsize=20, color=INK); ax.text(x + w / 2, y + h * .27, "negative", ha="center", va="center", fontsize=13, color=INK)
+fig, ax = canvas(5.6); W, H, G = 1.85, 1.45, .366; X = [.56 + i * (W + G) for i in range(6)]
+ax.text(.56, 5.25, "DEEDY baseline", fontsize=18, weight="bold", va="center"); ax.text(2.75, 5.24, "one model plays eight people at once, so its polite default takes over", fontsize=13.5, color=MUT, va="center")
+for i, (a, b) in enumerate((("Persona", "8 fixed\npeople"), ("Write", "one prompt for\nall 8 agents"), ("Keep", "the first\nanswer"))): box(ax, X[i], 3.4, W, H, a, b, "#E1E5EC", INK); arrow(ax, (X[i] + W, 3.4 + H / 2), (X[i + 1], 3.4 + H / 2))
+result(ax, X[3], 3.4, W, H, "5–8%")
+ax.text(.56, 2.55, "With appraisal", fontsize=18, weight="bold", va="center"); ax.text(2.75, 2.54, "each person’s mood is settled before anything is written", fontsize=13.5, color=MUT, va="center")
+for i, (a, b) in enumerate((("Persona", "800 Nemotron\npeople"), ("Appraise", "score campaign\n5 times each"), ("Rank", "least happy\nturn negative"), ("Draft", "8 comments\neach"), ("Select", "draft that fits\nthe mood"))): box(ax, X[i], .7, W, H, a, b, INK, BG); arrow(ax, (X[i] + W, .7 + H / 2), (X[i + 1], .7 + H / 2))
+result(ax, X[5], .7, W, H, "25–26%"); ax.text(.56, .3, "Share of negative comments across two models. Real comments: 27%.", fontsize=12.5, color=MUT, va="center"); fig.savefig(F / "pipeline.png", dpi=130); plt.close()
+
+fig, ax = canvas(4.6); D, WT, TD = dict(fc="#E3ECFB", tc=INK, ec=POS), dict(fc="#FBE9E1", tc=INK, ec=NEG, dash=True), dict(fc="#FFFFFF", tc=INK, ec=GR)
+for i, (a, b, s) in enumerate((("Freeze", "the method", D), ("Lock plan", "10 US ads,\n1,600 people", D), ("Score", "Qwen done,\nGemma running", WT), ("Collect", "real English\ncomments", WT), ("Test once", "write and\nscore", TD))): box(ax, X[i], .55, W, H, a, b, **s); (arrow(ax, (X[i] + W, .55 + H / 2), (X[i + 1], .55 + H / 2)))
+box(ax, X[3], 2.5, W, H, "Drafts", "20,000 with\nlabels", **D); box(ax, X[4], 2.5, W, H, "Evolve", "MAP-Elites\nprototype", **TD); arrow(ax, (X[3] + W, 2.5 + H / 2), (X[4], 2.5 + H / 2)); arrow(ax, (X[4] + W, 2.5 + H / 2), (X[5], 2.5 + H / 2))
+ax.add_patch(FancyBboxPatch((X[5], .55), W, 3.4, boxstyle="round,pad=0,rounding_size=.12", fc=INK, ec=INK)); ax.text(X[5] + W / 2, 2.4, "GECCO", ha="center", va="center", weight="bold", fontsize=20, color=BG); ax.text(X[5] + W / 2, 1.98, "2027", ha="center", va="center", fontsize=16, color=BG)
+for y, s, n in ((3.75, D, "done"), (3.3, WT, "running or waiting for data"), (2.85, TD, "not started")): ax.add_patch(FancyBboxPatch((.58, y - .11), .3, .22, boxstyle="round,pad=0,rounding_size=.05", fc=s["fc"], ec=s["ec"], lw=1.8, ls=(0, (3, 2)) if s.get("dash") else "-")); ax.text(1.05, y, n, va="center", fontsize=13.5, color=MUT)
+fig.savefig(F / "roadmap.png", dpi=130); plt.close()

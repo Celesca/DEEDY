@@ -26,27 +26,7 @@ This branch adds one step. **Each person first judges the campaign, and that jud
 
 ## Old pipeline and new pipeline
 
-**DEEDY baseline:** the model is asked to be eight people at once, so its polite default takes over.
-
-```mermaid
-flowchart LR
-  a1["8 fixed<br/>personas"] --> a2["One prompt writes<br/>all 8 agents"] --> a3["First answer<br/>is kept"] --> a4(["5–8% negative"])
-  classDef old fill:#E6E9EF,stroke:#A3ACBA,color:#131C33
-  classDef out fill:#E0602C,stroke:#E0602C,color:#131C33
-  class a1,a2,a3 old
-  class a4 out
-```
-
-**With appraisal:** each person's mood is settled before anything is written.
-
-```mermaid
-flowchart LR
-  b1["<b>Persona</b><br/>800 Nemotron<br/>people"] --> b2["<b>Appraise</b><br/>score the campaign<br/>5 times each"] --> b3["<b>Rank</b><br/>least happy<br/>turn negative"] --> b4["<b>Draft</b><br/>8 comments<br/>each"] --> b5["<b>Select</b><br/>draft that fits<br/>the mood"] --> b6(["25–26% negative"])
-  classDef new fill:#131C33,stroke:#131C33,color:#F6F7FA
-  classDef out fill:#E0602C,stroke:#E0602C,color:#131C33
-  class b1,b2,b3,b4,b5 new
-  class b6 out
-```
+<img src="3_nemotron_poc/figures/pipeline.png" alt="DEEDY baseline: 8 fixed people, one prompt writes all 8 agents, the first answer is kept, 5 to 8 percent negative. With appraisal: 800 Nemotron people, appraise the campaign 5 times each, rank so the least happy turn negative, draft 8 comments each, select the draft that fits the mood, 25 to 26 percent negative." width="100%">
 
 The share of each mood and the style samples come only from the **other four campaigns**. Comments from the campaign under test never enter a prompt.
 
@@ -95,18 +75,9 @@ The headline numbers were recomputed from the raw files with separate code: [`re
 
 ## Next: an English test on new campaigns
 
-```mermaid
-flowchart LR
-  A["Freeze<br/>the method"]:::done --> B["Lock the plan<br/>10 US ads, 1,600 new people"]:::done --> C["Baselines and<br/>appraisals<br/>(Qwen done, Gemma running)"]:::wait --> D["Collect real<br/>English comments"]:::wait --> E["Write and score<br/>once"]:::todo
-  F["20,000 labelled<br/>drafts"]:::done --> G["MAP-Elites<br/>prototype"]:::todo --> H["GECCO 2027"]:::goal
-  E --> H
-  classDef done fill:#E3ECFB,stroke:#2F6FD6,color:#131C33
-  classDef wait fill:#FBE9E1,stroke:#E0602C,color:#131C33,stroke-dasharray:5 4
-  classDef todo fill:#FDFDFE,stroke:#A3ACBA,color:#131C33
-  classDef goal fill:#131C33,stroke:#131C33,color:#F6F7FA
-```
+<img src="3_nemotron_poc/figures/roadmap.png" alt="Done: method frozen, plan locked, 20,000 labelled drafts. Running or waiting: scoring with Gemma, collecting real English comments. Not started: the single test and a MAP-Elites prototype. All lead to GECCO 2027." width="100%">
 
-Blue is done, orange is in progress or waiting for data, white has not started. The plan in [`en/PLAN.md`](3_nemotron_poc/en/PLAN.md) was fixed before any English comment was collected, and [`en/LOCK.txt`](3_nemotron_poc/en/LOCK.txt) holds the file hashes. The project's English Bluesky dataset (branch `gecco/evo-calibration`) has seven brand topics and is another possible test set.
+The plan in [`en/PLAN.md`](3_nemotron_poc/en/PLAN.md) was fixed before any English comment was collected, and [`en/LOCK.txt`](3_nemotron_poc/en/LOCK.txt) holds the file hashes. The project's English Bluesky dataset (branch `gecco/evo-calibration`) has seven brand topics and is another possible test set.
 
 ## For the team
 
