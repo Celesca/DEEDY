@@ -1,0 +1,101 @@
+\documentclass[sigconf,anonymous,review,pbalance=true]{acmart}
+\settopmatter{printacmref=true}
+\setcopyright{none}
+\acmConference[GECCO '27]{Genetic and Evolutionary Computation Conference}{July 12--16, 2027}{Krakow, Poland}
+\acmYear{2027}
+\acmDOI{}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\title{What Might Audiences Object To? Testing Evolutionary Calibration of LLM Agents for Thai Campaign Pretesting}
+\author{Anonymous Author(s)}
+\keywords{quality-diversity, agent-based simulation, evolutionary calibration, campaign pretesting, Thai social media}
+
+\begin{document}
+\ccsdesc[500]{Computing methodologies~Multi-agent systems}
+\ccsdesc[500]{Computing methodologies~Genetic algorithms}
+\ccsdesc[300]{Computing methodologies~Model verification and validation}
+\begin{abstract}
+Before launching a campaign, a research team may have time to investigate only a few questions or concerns that audiences could raise. Large language model (LLM) agents can generate candidate reactions, but the value of the resulting shortlist depends on whether it surfaces concerns that humans actually express on new campaigns. We propose evaluating evolutionary calibration on this task using Thai-language campaign materials and independently annotated reactions. The method searches over persona mixtures and response policies and retains multiple configurations with similar development-set fidelity and different collective response patterns. At equal simulation budgets, we compare the resulting shortlist with a direct LLM, statistical reweighting, random and Bayesian optimization, and single-objective evolution. The primary outcome is recovery of human-confirmed concerns in a five-item shortlist on campaign-disjoint tests. We also measure unsupported suggestions, distributional error, and the contribution of agent interaction. The protocol tests whether calibrated simulation can generate useful hypotheses for human pretesting under specified scenario assumptions.
+\end{abstract}
+\maketitle
+
+\section{Introduction}
+A promotional brief can leave several issues open to interpretation. A campaign team may want to know which questions about price, availability, or redemption deserve attention in a pretest. A generative simulator can produce examples of how people might react under a stated set of assumptions. When someone can investigate only a short list, its usefulness depends on the selection of concerns, the extent of unsupported suggestions, and the effort required to obtain it.
+
+Social Simulacra showed that designers can identify unexpected interactions and revise community designs while using a generative prototype \cite{park22}. A parallel simulation and human A/B test on an e-commerce website agreed on the direction of a purchase outcome for one interface change \cite{lu26}. Simulated survey respondents also tracked relative treatment effects in US survey archives, with weaker performance in a secondary archive and systematic overestimation of magnitudes \cite{ashokkumar26}. A preregistered prospective survey pretest found that simulations helped rank questions according to several properties of future responses \cite{bafna26}. These studies motivate testing a specific pretest decision for Thai-language campaigns.
+
+Our question is whether maintaining multiple high-quality behavioral configurations through evolutionary search helps recover human-observed concerns at a fixed review and inference budget. Several configurations can match historical reaction frequencies while surfacing different concerns on a new campaign. An archive makes this variation available at inference time. Its practical value depends on whether this variation improves the shortlist over a direct model, simpler calibration, and equally sized ensembles assembled without a quality-diversity archive.
+
+This working draft specifies the method and evaluation. The proposed experiments and results remain pending.
+
+\section{Related Work}
+\paragraph{Empirical grounding and pretest utility.}
+Park et al. studied a design workflow with 16 people who used simulated communities \cite{park22}. Lu et al. compared 1,000 shopping agents with a parallel human experiment involving approximately two million users, and reported more exploratory behavior among humans \cite{lu26}. Wang et al. used human conjoint data to correct bias in synthetic consumer responses and estimated sample savings in retrospective resampling experiments \cite{wang26}. In Serbian social-media tasks, persona-prompted LLMs showed a modest predictive signal that conventional text classifiers could match or exceed \cite{bojic26}. In a networked forum study, simulated and empirical windows agreed on some coarse activity measures and diverged on several interaction and network measures \cite{tomasevic26}. An evaluation should tie the simulator's claims to the specific observation and decision it measures.
+
+\paragraph{Calibrating behavior.}
+Established agent-based model calibration approaches include direct search, evolutionary algorithms, likelihood or likelihood-free inference, and surrogates \cite{robles21,grazzini17,platt20}. For LLM simulation, prior work includes direct distribution prompting \cite{ozkan26}, response probability calibration \cite{abels26}, persona alignment by reweighting \cite{hu26}, and Bayesian optimization of prompt components \cite{opsahl24}. When candidate behavior is fixed, a regularized mixture fit is a useful baseline. Observable response fidelity and treatment-effect accuracy may move in different directions \cite{liji26,batistoni26}. In a recent preprint, fine-tuning on logged clicks improved headline ranking over prompting, with gains varying by behavior \cite{jung26}.
+
+\paragraph{Evolving a repertoire.}
+MAP-Elites retains the best candidate found in each behavioral cell \cite{mouret15}. Chopra et al. already use an evolutionary coding agent and a MAP-Elites archive to build persona policies that better cover behavior in real user conversations \cite{chopra26}. Paglieri et al. evolve persona generators to improve support coverage across contextual diversity axes \cite{paglieri26}. Our proposed empirical contribution is to test whether an archive of simulator configurations calibrated on observed reaction themes improves fixed-budget discovery of concerns on campaign-disjoint tests. The analysis isolates the effect of selection, the archive, and test-time ensembling.
+
+\section{Scenario Exploration Task}
+A campaign group contains all posts and cross-posts for the same launch or promotion. Each campaign input contains factual launch materials, applicable platform information, and declared audience assumptions. Evaluation uses a fixed post-launch window and a documented rule for sampling visible comments. Within that sample, the reference is a distribution over primary concern themes, including no concern and other or uncodable responses. A shared codebook is created and frozen on development campaigns. Two native Thai annotators independently code a prespecified sample, followed by adjudication. We report agreement, counts per theme, coverage of the codebook, and how disagreements or uncodable cases enter scoring. Secondary labels can capture comments with several concerns.
+
+For campaign $e$, the assistant returns an ordered shortlist $S_e$ of at most five distinct, factually grounded concern hypotheses. The evaluation set $T_e$ contains codebook concerns meeting a prespecified support threshold in the human sample. Each suggestion has a brief rationale that cites the input facts or explicitly identifies a scenario assumption. For example, a promotion with conditional redemption may lead to the question of whether a separate purchase is required. This is an item to verify in human pretesting.
+
+The observed sample represents comments under the collection protocol. Unobserved exposure and decisions to remain silent limit population inference. Platform visibility, moderation, sampling, and campaign context may affect measured prevalence. Separate human experimental outcomes are required for claims about how changing a campaign would affect response.
+
+\section{Method}
+\paragraph{Simulator configurations.}
+Let $\theta=(w,p,m)$ specify weights $w$ over a fixed persona library, a discrete response protocol $p$, and a memory length $m$ over prior simulated messages. For the interacting treatment, a fixed exposure network passes messages from the preceding time step. Each agent sees an assigned persona, the campaign materials, and up to $m$ messages. We include an independent-agent condition with identical launch materials and a matched rollout budget. Network assumptions are fixed before evaluation. If observed edges and timing are absent, the interaction comparison measures the contribution of simulated message passing to the shortlist.
+
+\paragraph{Calibration and archive.}
+For each candidate, let $\hat p_e^{\theta}$ be the normalized theme frequencies across visible synthetic responses and $p_e$ the human reference. Minimize the equally campaign-weighted Jensen--Shannon distance across calibration campaigns. Use a frozen labeling procedure applied identically to all candidates. Treat runs with no eligible responses as failed evaluations under a prespecified loss, and report their frequency. Estimate candidate fitness and descriptors across replicated rollouts. Re-evaluate archive elites on fresh development seeds to reduce selection on noise.
+
+Archive coordinates describe simulator outputs on the development scenarios. One coordinate is the fraction of generated concerns about eligibility or redemption and a second is the fraction about availability or fulfilment, among comments with an eligible concern. Finalize thematic axes, bins, failure handling, and initialization in the development protocol, with occupancy and descriptor stability checked before the test. Mutate weights on the simplex and replace discrete policy or memory values using the same representation and proposal operators as the single-objective evolutionary baseline. Insert a candidate when it improves the occupied cell or fills an empty one.
+
+\paragraph{Inference.}
+Select a fixed number of occupied cells by development fitness with deterministic tie handling. Split a fixed total number of rollouts evenly among their elites. Aggregate normalized theme frequencies across elites and rank the eligible themes, with a fixed abstention threshold and tie rule. Present a fact-grounded example for each selected label. The shortlist scores are outputs of the simulator and its configuration, and can be evaluated against the sampled human reference.
+
+\section{Evaluation Protocol}
+\paragraph{Splits and safeguards.}
+Use the previous five pilot campaigns for method development. Assign new campaigns to calibration, validation and chronological test groups before fitting. Keep all posts from the same promotion in one partition. Use only evidence available at launch in scenario prompts. Fit and select all models, codebooks, thresholds and archive parameters without accessing held-out labels. Prefer a prospective block with timestamped model outputs committed before the target reactions are collected, to limit memorization of public outcomes. Document source permissions and permitted artifact release. Publish de-identified aggregate labels, code, run configurations, seeds where supported, and execution instructions subject to data permissions.
+
+\paragraph{Baselines and ablations.}
+Include a historical theme prior, a regularized text classifier, a direct LLM shortlist and a distribution-prompted LLM, fixed persona sampling, and regularized statistical reweighting of a fixed candidate pool. Compare the archive with random search, mixed-space Bayesian optimization, and single-objective evolution on the same representation. For the archive comparisons, use three aggregation controls. Run a single best elite at the full evaluation budget, pool the same number of configurations chosen without archiving, and compare with the independent-agent simulator at equal inference cost. Keep model version, prompt inputs, budgets and output-labeling rules fixed. Report API requests, input/output tokens, failures, retries, runtime and cache construction cost.
+
+\paragraph{Primary outcome.}
+For campaign $e$ with nonempty $T_e$, compute
+\[
+  \mathrm{Recall@5}(e) = \frac{|S_e\cap T_e|}{|T_e|}.
+\]
+Report the campaign-macro average and the fraction of campaigns with empty $T_e$. Measure precision among returned themes and the count of unsupported or factually inconsistent suggestions, including on campaigns with empty $T_e$. Jensen--Shannon distance is a secondary diagnostic for distributional fit. Report human coding uncertainty through double-coded subsets and a frozen sensitivity analysis for threshold choices. Distinguish a below-threshold theme from a concern whose rationale contradicts campaign facts.
+
+\paragraph{Inference and analyst utility.}
+Choose the minimum useful improvement and plan event counts from development-set campaign-level variance. Report paired differences and intervals that resample campaign groups. Average repeated optimizer seeds within campaign and show seed variability separately. The prespecified primary optimizer contrast is MAP-Elites versus the strongest equal-budget single method chosen on validation. An optional practical evaluation assigns campaign briefs with or without a shortlist to Thai-speaking analysts under a fixed review period, balances assignments across analysts and campaigns, and measures validated concerns and minutes per validated concern.
+
+\section{Interpretation}
+A gain in shortlist recall with acceptable unsupported suggestion rates would support using the archive to prioritize human follow-up on this benchmark. If the gain is explained by pooling, the inference budget and the repertoire comparison locate that effect. If calibration improves the distribution but fails to improve shortlist recovery, report both findings. If a direct prompt or statistical reweighting performs best, that result constrains when simulation or evolutionary search is justified. The experiment centers observable reactions to each launch scenario and leaves causal campaign optimization to human experiments.
+
+\begin{thebibliography}{20}
+\bibitem{abels26} Axel Abels et al. 2026. Improving Cross-Cultural Survey Simulation with Calibrated Value Personas. Preprint. \url{https://arxiv.org/abs/2605.16193}.
+\bibitem{ashokkumar26} Ashwini Ashokkumar, Luke Hewitt, Isaias Ghezae, and Robb Willer. 2026. Large language models can predict the results of social science experiments. \emph{Nature} 656, 115--122. \url{https://doi.org/10.1038/s41586-026-10742-x}.
+\bibitem{bafna26} Sristi Bafna, Mac MacComas, Michael Bader, and Kristina Gligori\'c. 2026. Can LLM-Simulated Respondents Pre-Test Survey Questions? Evidence From Preregistered Prospective Validation. Preprint. \url{https://arxiv.org/abs/2611.31532}.
+\bibitem{batistoni26} Tommaso Batistoni et al. 2026. Synthetic Participants for Real Interventions: The Limits of Augmenting Behavioral RCTs with Fine-Tuned LLMs. Preprint. \url{https://arxiv.org/abs/2611.38608}.
+\bibitem{bojic26} Ljubi\v{s}a Boji\'c et al. 2026. Persona-prompted LLM agents achieve modest but genuine prediction of human social media reactions. \emph{Scientific Reports}. \url{https://doi.org/10.1038/s41598-026-66277-8}.
+\bibitem{chopra26} Harshita Chopra et al. 2026. Beyond Cooperative Simulators: Generating Realistic User Personas for Robust Evaluation of LLM Agents. Preprint. \url{https://arxiv.org/abs/2605.12894}.
+\bibitem{grazzini17} Jakob Grazzini, Matteo G. Richiardi, and Mike Tsionas. 2017. Bayesian estimation of agent-based models. \emph{Journal of Economic Dynamics and Control} 77, 26--47. \url{https://doi.org/10.1016/j.jedc.2017.01.014}.
+\bibitem{hu26} Zhengyu Hu et al. 2026. Population-Aligned Persona Generation for LLM-based Social Simulation. \url{https://arxiv.org/abs/2509.10127}.
+\bibitem{jung26} Jiwoo Jung and Daecheol An. 2026. Grounding Language Models in Revealed Audience Behavior. Preprint. \url{https://arxiv.org/abs/2611.31999}.
+\bibitem{liji26} Zonghan Li and Feng Ji. 2026. Statistical realism is not evidence that LLMs can estimate treatment effects in social science experiments. Preprint. \url{https://arxiv.org/abs/2604.02458}.
+\bibitem{lu26} Yuxuan Lu et al. 2026. Agent A/B: Automated and Scalable A/B Testing on Live Websites with Interactive LLM Agents. \emph{CHI Extended Abstracts}. \url{https://doi.org/10.1145/3772363.3799039}.
+\bibitem{mouret15} Jean-Baptiste Mouret and Jeff Clune. 2015. Illuminating search spaces by mapping elites. Preprint. \url{https://arxiv.org/abs/1504.04909}.
+\bibitem{opsahl24} Krista Opsahl-Ong et al. 2024. Optimizing Instructions and Demonstrations for Multi-Stage Language Model Programs. \emph{EMNLP}. \url{https://aclanthology.org/2024.emnlp-main.525/}.
+\bibitem{ozkan26} Gurkan Ozkan. 2026. Distribution-First Population Simulation: Collapse, Calibration, and Recall in Non-WEIRD LLM Persona Modeling. Preprint. \url{https://arxiv.org/abs/2607.18310}.
+\bibitem{paglieri26} Davide Paglieri et al. 2026. Persona Generators: Generating Diverse Synthetic Personas for Arbitrary Contexts. \url{https://arxiv.org/abs/2602.03545}.
+\bibitem{park22} Joon Sung Park et al. 2022. Social Simulacra: Creating Populated Prototypes for Social Computing Systems. \emph{UIST}. \url{https://doi.org/10.1145/3526113.3545616}.
+\bibitem{platt20} Donovan Platt. 2020. A comparison of economic agent-based model calibration methods. \emph{Journal of Economic Dynamics and Control}. \url{https://arxiv.org/abs/1902.05938}.
+\bibitem{robles21} Juan Francisco Robles, Enrique Bermejo, Manuel Chica, and \"Oscar Cord\'on. 2021. Multimodal Evolutionary Algorithms for Easing the Complexity of Agent-Based Model Calibration. \emph{JASSS} 24, 3. \url{https://doi.org/10.18564/jasss.4606}.
+\bibitem{tomasevic26} Aleksandar Toma\v{s}evi\'c et al. 2026. Towards operational validation of LLM-agent social simulations: a replicated study of a Reddit-like technology forum. \emph{EPJ Data Science}. \url{https://doi.org/10.1140/epjds/s13688-026-00674-x}.
+\bibitem{wang26} Mengxin Wang, Dennis J. Zhang, and Heng Zhang. 2026. Large Language Models for Market Research: A Data-Augmentation Approach. \emph{Marketing Science}. \url{https://doi.org/10.1287/mksc.2025.0009}.
+\end{thebibliography}
+\end{document}
