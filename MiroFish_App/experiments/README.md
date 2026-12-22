@@ -1,7 +1,10 @@
 # Paper experiment pilot
 
 This directory contains the reproducible, credential-free portion of the
-experimental plan in `paper_plan/paper/28-8-2026.tex`.
+experimental plan in `paper_plan/paper/25-10-2026.tex`. The outputs reported in
+the paper are in `result_rerun/` (LLM experiments and judge) and
+`result_fullref/` (non-generative sweep); `result/` holds the first (31 August)
+version's outputs.
 
 Run the full pilot through Docker:
 
@@ -23,9 +26,10 @@ Scope is intentionally strict:
   remain pending because the checkout contains neither independent scenario
   seeds, model credentials, nor human reference ratings.
 
-The crawl has no reply-parent links. The runner therefore labels its clustered
+The original crawl has no reply-parent links, so the runner labels its clustered
 graph `post_affiliation_proxy`; it must not be described as an observed reply
-network.
+network. Observed reply trees were recrawled later and are compared with the
+sweep by `reply_tree_check.py`.
 
 ## OpenRouter Experiments 1--3
 
@@ -36,7 +40,9 @@ docker compose --profile experiments run --rm llm-experiments
 ```
 
 The primary model is pinned to `deepseek/deepseek-v4-flash-0731`; the
-cost-efficient comparator is `qwen/qwen3-8b`. A dry run writes the exact call
+comparator is `qwen/qwen3.5-flash-02-23` (`qwen/qwen3-8b` was retired from
+OpenRouter). Generators use temperature 0.8, reasoning disabled, and
+`max_tokens` 4096. A dry run writes the exact call
 plan and cost estimate without sending a model request:
 
 ```sh
@@ -66,12 +72,12 @@ From the repository root, the equivalent local command is:
 ```sh
 python3 MiroFish_App/experiments/run_llm_exp45.py \
   --scenarios MiroFish_App/experiments/exp45_scenarios.json \
-  --summary 1_data-prep/apify/data/campaign_sentiment_summary.csv \
-  --output MiroFish_App/result
+  --summary 1_data-prep/apify/data/campaign_sentiment_summary_full.csv \
+  --output MiroFish_App/result_rerun
 ```
 
 Both commands resume completed schema-valid calls from
-`result/llm_exp45_calls.jsonl`, so an interrupted run does not start over.
+`result_rerun/llm_exp45_calls.jsonl`, so an interrupted run does not start over.
 
 The run covers all five campaigns, three feed policies, two network
 assumptions, baseline/clarity message frames, ten seeds, and both configured
@@ -89,10 +95,10 @@ docker compose --profile experiments run --rm llm-experiments-45 --smoke-test
 ```
 
 The prompts read only `experiments/exp45_scenarios.json`. The real aggregate
-sentiment ratios in `campaign_sentiment_summary.csv` are loaded only after all
+sentiment ratios in `campaign_sentiment_summary_full.csv` are loaded only after all
 model calls finish and are used solely for post-generation JSD scoring. Full
 agent texts, actions, narratives, and short stated rationales are written to
-`result/llm_exp45_calls.jsonl`.
+`result_rerun/llm_exp45_calls.jsonl`.
 
 ## GLM-5.3-Flash judge for Experiments 4--5
 
@@ -107,15 +113,16 @@ The local equivalent from the repository root is:
 
 ```sh
 python3 MiroFish_App/experiments/run_llm_judge_exp45.py \
-  --synthetic MiroFish_App/result/llm_exp45_calls.jsonl \
+  --synthetic MiroFish_App/result_rerun/llm_exp45_calls.jsonl \
   --real-comments 1_data-prep/apify/data/social_comments_crawled.jsonl \
   --analysis 1_data-prep/apify/data/campaign_sentiment_analysis.jsonl \
-  --summary 1_data-prep/apify/data/campaign_sentiment_summary.csv \
+  --summary 1_data-prep/apify/data/campaign_sentiment_summary_full.csv \
   --scenarios MiroFish_App/experiments/exp45_scenarios.json \
-  --output MiroFish_App/result
+  --output MiroFish_App/result_rerun
 ```
 
-The judge is `z-ai/glm-5.3-flash`. One visible synthetic reaction from every
+The judge is `z-ai/glm-5.3-flash` (temperature 0) with a strict JSON schema, so
+every score, sentiment, and preference is a valid enum value. One visible synthetic reaction from every
 Experiment 4--5 call is paired with one authentic same-campaign comment and
 judged twice with reversed A/B order. Author objects, URLs, comment IDs, and
 post IDs are excluded; URL, email, handle, and phone-like strings are redacted
@@ -123,4 +130,4 @@ before judging. Calls in which every agent chose silence have no comment to
 compare and are excluded from text judging while remaining in action-rate
 metrics. The sentiment analysis and aggregate summary are withheld from the
 judge and loaded only after all calls complete. Use `--dry-run` to inspect the
-741-pair/1,482-call plan or `--smoke-test` for two pairs/four calls.
+800-pair/1,600-call plan or `--smoke-test` for two pairs/four calls.

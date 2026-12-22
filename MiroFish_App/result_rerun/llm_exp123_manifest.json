@@ -1,0 +1,101 @@
+{
+  "schema_version": "1.0",
+  "generated_at_utc": "2026-10-25T08:28:00.095489+00:00",
+  "runner": {
+    "path": "experiments/run_llm_exp123.py",
+    "sha256": "27dea928dcc91a37d8c455fd04b1e4092104fa6e56bca25e68daa534c35b9e0b"
+  },
+  "openrouter": {
+    "base_url": "https://openrouter.ai/api/v1",
+    "models": [
+      "deepseek/deepseek-v4-flash-0731",
+      "qwen/qwen3.5-flash-02-23"
+    ],
+    "pricing_per_token_at_run": {
+      "deepseek/deepseek-v4-flash-0731": {
+        "prompt": 4.22e-08,
+        "completion": 1.694e-07
+      },
+      "qwen/qwen3.5-flash-02-23": {
+        "prompt": 6.5e-08,
+        "completion": 2.6e-07
+      }
+    },
+    "key_validated": true
+  },
+  "inputs": {
+    "summary": {
+      "sha256": "325c1895b497fab9399ec4e80031153d13038dd2791043fa60095620df8a380c"
+    },
+    "threads": {
+      "sha256": "9e839a03b01a55d9d0eebab01e6796e602a167f132d384bc40f92db61fc3bbce"
+    },
+    "analysis": {
+      "sha256": "f31d7b8bf5573af6b1fcaed80e939ed6bfe1b99dfd10a71b33133b150021e48a"
+    }
+  },
+  "parameters": {
+    "conditions": [
+      "seed_only_thai_context",
+      "ungrounded",
+      "leaky_all_source",
+      "translated_unadapted",
+      "normalization_no_context"
+    ],
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "samples_per_call": 12,
+    "max_tokens": 4096,
+    "temperature": 0.8,
+    "reasoning_enabled": false,
+    "concurrency": 6,
+    "max_cost_usd": 5.0
+  },
+  "row_counts": {
+    "unique_calls": 500,
+    "expanded_metric_rows": 750,
+    "exp3_pairs": 50
+  },
+  "actual_cost_usd": 0.08438431119999999,
+  "interpretation_limits": [
+    "Generated sentiment labels are model self-reports, not independent human annotations.",
+    "Observed target ratios aggregate all comments and are not a campaign-held-out test set.",
+    "The leaky condition is an invalid diagnostic upper bound.",
+    "The Thai-context condition is a prompt-level proxy; native-Thai quality ratings remain pending.",
+    "The non-generative ABM produces sentiment states but no language.",
+    "No authentic comment text, author identifier, or post URL was sent to OpenRouter."
+  ],
+  "artifacts": {
+    "llm_exp123_plan.json": {
+      "sha256": "8294373f6531a38964390ccbff60fc9c95fc9be9c6d0e55216d7e84a0eeed731"
+    },
+    "llm_exp123_calls.jsonl": {
+      "sha256": "b4aebf45d530f0b943d6eadb41058535533bc9d5ebf4e68cd755801b11d29a7f"
+    },
+    "llm_exp123_metrics.jsonl": {
+      "sha256": "18df7391a14b8b01dbcad64b8e976eb4b6fe59098e65a4305f941cec9a72e1ac"
+    },
+    "llm_exp123_overall_summary.csv": {
+      "sha256": "90c52502983775eb5b59a5fca8b2cafca9daf04ecbea614b65caeddb82ba3ada"
+    },
+    "llm_exp123_campaign_summary.csv": {
+      "sha256": "4a8a08702821062ebfe2ce9ae8998a42d2956bf0178dd9335181ecdbe9fc0535"
+    },
+    "llm_exp3_paired_effects.csv": {
+      "sha256": "f52c01d64fea692e689d32cf2541442429fe356515ae191cfc1b038666d07021"
+    },
+    "LLM_EXP123_RESULTS.md": {
+      "sha256": "8b9fa9425937d608a8cc8617bad43b01de06cc4e2b5185605563da1189a1fbc7"
+    }
+  }
+}

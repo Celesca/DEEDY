@@ -1,0 +1,10 @@
+{
+  "api": {
+    "url": null,
+    "status": "not_requested"
+  },
+  "frontend": {
+    "url": null,
+    "status": "not_requested"
+  }
+}

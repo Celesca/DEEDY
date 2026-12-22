@@ -1,0 +1,101 @@
+﻿model,campaign,seed,jsd_clarity_minus_baseline,positive_share_clarity_minus_baseline,visible_action_rate_clarity_minus_baseline
+deepseek/deepseek-v4-flash-0731,KFC Bucket Ware,1,0.23965173367074322,0.0,0.0
+deepseek/deepseek-v4-flash-0731,KFC Bucket Ware,2,-0.11130728810157475,-0.125,0.125
+deepseek/deepseek-v4-flash-0731,KFC Bucket Ware,3,-0.0017445175788157186,-0.125,0.0
+deepseek/deepseek-v4-flash-0731,KFC Bucket Ware,4,0.0,0.0,0.25
+deepseek/deepseek-v4-flash-0731,KFC Bucket Ware,5,-0.027933888927724304,0.125,0.125
+deepseek/deepseek-v4-flash-0731,KFC Bucket Ware,6,-0.23965173367074322,0.0,-0.125
+deepseek/deepseek-v4-flash-0731,KFC Bucket Ware,7,0.0017445175788157186,0.125,0.0
+deepseek/deepseek-v4-flash-0731,KFC Bucket Ware,8,0.23965173367074322,0.0,0.0
+deepseek/deepseek-v4-flash-0731,KFC Bucket Ware,9,0.0,0.0,0.125
+deepseek/deepseek-v4-flash-0731,KFC Bucket Ware,10,0.027933888927724304,-0.125,0.125
+deepseek/deepseek-v4-flash-0731,MK Buffet,1,0.0,0.0,0.0
+deepseek/deepseek-v4-flash-0731,MK Buffet,2,0.053791004464916636,0.125,0.0
+deepseek/deepseek-v4-flash-0731,MK Buffet,3,0.06999950014714879,0.125,0.125
+deepseek/deepseek-v4-flash-0731,MK Buffet,4,0.2672485858567887,0.375,0.25
+deepseek/deepseek-v4-flash-0731,MK Buffet,5,0.053791004464916636,0.125,0.25
+deepseek/deepseek-v4-flash-0731,MK Buffet,6,-0.1929906457875751,-0.125,0.0
+deepseek/deepseek-v4-flash-0731,MK Buffet,7,0.30480637650791087,0.25,0.125
+deepseek/deepseek-v4-flash-0731,MK Buffet,8,-0.053791004464916636,-0.125,0.125
+deepseek/deepseek-v4-flash-0731,MK Buffet,9,0.0,0.0,0.125
+deepseek/deepseek-v4-flash-0731,MK Buffet,10,0.06999950014714879,0.125,0.125
+deepseek/deepseek-v4-flash-0731,Parameter Gelato,1,0.0,0.0,0.0
+deepseek/deepseek-v4-flash-0731,Parameter Gelato,2,-0.22265589355332865,-0.25,0.0
+deepseek/deepseek-v4-flash-0731,Parameter Gelato,3,0.0,0.0,0.0
+deepseek/deepseek-v4-flash-0731,Parameter Gelato,4,0.0,0.0,0.0
+deepseek/deepseek-v4-flash-0731,Parameter Gelato,5,-0.0021228194506776044,0.125,-0.125
+deepseek/deepseek-v4-flash-0731,Parameter Gelato,6,0.0021228194506776044,-0.125,0.125
+deepseek/deepseek-v4-flash-0731,Parameter Gelato,7,-0.20230948939382476,0.0,0.125
+deepseek/deepseek-v4-flash-0731,Parameter Gelato,8,0.0,0.0,0.125
+deepseek/deepseek-v4-flash-0731,Parameter Gelato,9,0.0,0.0,0.25
+deepseek/deepseek-v4-flash-0731,Parameter Gelato,10,0.0021228194506776044,-0.125,-0.125
+deepseek/deepseek-v4-flash-0731,วิ่งแลกแว่น | Top Charoen,1,0.0,0.0,0.0
+deepseek/deepseek-v4-flash-0731,วิ่งแลกแว่น | Top Charoen,2,-0.07624126831103706,-0.125,0.0
+deepseek/deepseek-v4-flash-0731,วิ่งแลกแว่น | Top Charoen,3,0.0,0.0,0.0
+deepseek/deepseek-v4-flash-0731,วิ่งแลกแว่น | Top Charoen,4,-0.07624126831103706,-0.125,0.0
+deepseek/deepseek-v4-flash-0731,วิ่งแลกแว่น | Top Charoen,5,-0.12653734907217865,-0.25,-0.125
+deepseek/deepseek-v4-flash-0731,วิ่งแลกแว่น | Top Charoen,6,-0.034073795520144334,0.0,0.0
+deepseek/deepseek-v4-flash-0731,วิ่งแลกแว่น | Top Charoen,7,-0.20902914367186556,-0.375,-0.125
+deepseek/deepseek-v4-flash-0731,วิ่งแลกแว่น | Top Charoen,8,0.034073795520144334,0.0,-0.125
+deepseek/deepseek-v4-flash-0731,วิ่งแลกแว่น | Top Charoen,9,0.0,0.0,0.0
+deepseek/deepseek-v4-flash-0731,วิ่งแลกแว่น | Top Charoen,10,-0.07624126831103706,-0.125,0.0
+deepseek/deepseek-v4-flash-0731,ไทยช่วยไทยพลัส,1,0.0,0.0,0.0
+deepseek/deepseek-v4-flash-0731,ไทยช่วยไทยพลัส,2,-0.05337796273909878,0.125,0.125
+deepseek/deepseek-v4-flash-0731,ไทยช่วยไทยพลัส,3,-0.05337796273909878,0.125,0.0
+deepseek/deepseek-v4-flash-0731,ไทยช่วยไทยพลัส,4,-0.09621311450708053,0.25,0.125
+deepseek/deepseek-v4-flash-0731,ไทยช่วยไทยพลัส,5,-0.04283515176798175,0.125,-0.125
+deepseek/deepseek-v4-flash-0731,ไทยช่วยไทยพลัส,6,-0.1417778709000691,0.25,0.0
+deepseek/deepseek-v4-flash-0731,ไทยช่วยไทยพลัส,7,0.0,0.0,0.0
+deepseek/deepseek-v4-flash-0731,ไทยช่วยไทยพลัส,8,-0.04283515176798175,0.125,-0.125
+deepseek/deepseek-v4-flash-0731,ไทยช่วยไทยพลัส,9,-0.18581446732336282,0.0,0.0
+deepseek/deepseek-v4-flash-0731,ไทยช่วยไทยพลัส,10,-0.05337796273909878,0.125,0.125
+qwen/qwen3.5-flash-02-23,KFC Bucket Ware,1,0.24139625124955894,0.125,0.125
+qwen/qwen3.5-flash-02-23,KFC Bucket Ware,2,0.0017445175788157186,0.125,0.0
+qwen/qwen3.5-flash-02-23,KFC Bucket Ware,3,0.0,0.0,0.0
+qwen/qwen3.5-flash-02-23,KFC Bucket Ware,4,0.0,0.0,0.0
+qwen/qwen3.5-flash-02-23,KFC Bucket Ware,5,0.0017445175788157186,0.125,0.0
+qwen/qwen3.5-flash-02-23,KFC Bucket Ware,6,0.0,0.0,0.0
+qwen/qwen3.5-flash-02-23,KFC Bucket Ware,7,0.24139625124955894,0.125,0.125
+qwen/qwen3.5-flash-02-23,KFC Bucket Ware,8,-0.2675856225984675,0.125,-0.125
+qwen/qwen3.5-flash-02-23,KFC Bucket Ware,9,0.0017445175788157186,0.125,0.0
+qwen/qwen3.5-flash-02-23,KFC Bucket Ware,10,0.24139625124955894,0.125,0.0
+qwen/qwen3.5-flash-02-23,MK Buffet,1,0.2629901459347239,0.25,0.0
+qwen/qwen3.5-flash-02-23,MK Buffet,2,0.1929906457875751,0.125,0.0
+qwen/qwen3.5-flash-02-23,MK Buffet,3,0.08337746048189659,0.0,0.125
+qwen/qwen3.5-flash-02-23,MK Buffet,4,0.1929906457875751,0.125,0.125
+qwen/qwen3.5-flash-02-23,MK Buffet,5,0.25101537204299423,0.125,0.0
+qwen/qwen3.5-flash-02-23,MK Buffet,6,0.08121841414011471,0.0,0.125
+qwen/qwen3.5-flash-02-23,MK Buffet,7,0.03059731658022105,0.125,-0.125
+qwen/qwen3.5-flash-02-23,MK Buffet,8,-0.1929906457875751,-0.125,0.125
+qwen/qwen3.5-flash-02-23,MK Buffet,9,0.1929906457875751,0.125,0.0
+qwen/qwen3.5-flash-02-23,MK Buffet,10,0.08337746048189659,0.0,0.0
+qwen/qwen3.5-flash-02-23,Parameter Gelato,1,0.013466871880174813,0.125,0.0
+qwen/qwen3.5-flash-02-23,Parameter Gelato,2,0.0,0.0,0.25
+qwen/qwen3.5-flash-02-23,Parameter Gelato,3,0.0,0.0,0.0
+qwen/qwen3.5-flash-02-23,Parameter Gelato,4,0.21577636127399957,0.125,0.125
+qwen/qwen3.5-flash-02-23,Parameter Gelato,5,0.1673726662754766,-0.125,0.0
+qwen/qwen3.5-flash-02-23,Parameter Gelato,6,0.013466871880174813,0.125,0.0
+qwen/qwen3.5-flash-02-23,Parameter Gelato,7,0.0,0.0,0.0
+qwen/qwen3.5-flash-02-23,Parameter Gelato,8,0.0,0.0,-0.125
+qwen/qwen3.5-flash-02-23,Parameter Gelato,9,0.027057882267323308,0.125,0.0
+qwen/qwen3.5-flash-02-23,Parameter Gelato,10,0.20230948939382476,0.0,0.0
+qwen/qwen3.5-flash-02-23,วิ่งแลกแว่น | Top Charoen,1,0.0,0.0,-0.125
+qwen/qwen3.5-flash-02-23,วิ่งแลกแว่น | Top Charoen,2,-0.14732539445237128,-0.125,-0.125
+qwen/qwen3.5-flash-02-23,วิ่งแลกแว่น | Top Charoen,3,0.10731766912273705,0.125,0.125
+qwen/qwen3.5-flash-02-23,วิ่งแลกแว่น | Top Charoen,4,0.0,0.0,0.0
+qwen/qwen3.5-flash-02-23,วิ่งแลกแว่น | Top Charoen,5,0.0,0.0,0.0
+qwen/qwen3.5-flash-02-23,วิ่งแลกแว่น | Top Charoen,6,-0.05117402336841831,-0.125,0.0
+qwen/qwen3.5-flash-02-23,วิ่งแลกแว่น | Top Charoen,7,-0.14732539445237128,-0.125,-0.125
+qwen/qwen3.5-flash-02-23,วิ่งแลกแว่น | Top Charoen,8,0.034073795520144334,0.0,-0.125
+qwen/qwen3.5-flash-02-23,วิ่งแลกแว่น | Top Charoen,9,0.0,0.0,0.0
+qwen/qwen3.5-flash-02-23,วิ่งแลกแว่น | Top Charoen,10,0.0,0.0,-0.125
+qwen/qwen3.5-flash-02-23,ไทยช่วยไทยพลัส,1,-0.13243650458426404,-0.125,0.0
+qwen/qwen3.5-flash-02-23,ไทยช่วยไทยพลัส,2,0.0,0.0,0.125
+qwen/qwen3.5-flash-02-23,ไทยช่วยไทยพลัส,3,0.0,0.0,0.0
+qwen/qwen3.5-flash-02-23,ไทยช่วยไทยพลัส,4,0.05337796273909878,-0.125,0.125
+qwen/qwen3.5-flash-02-23,ไทยช่วยไทยพลัส,5,-0.08816543786397474,0.125,-0.125
+qwen/qwen3.5-flash-02-23,ไทยช่วยไทยพลัส,6,0.0,0.0,0.0
+qwen/qwen3.5-flash-02-23,ไทยช่วยไทยพลัส,7,0.0,0.0,-0.125
+qwen/qwen3.5-flash-02-23,ไทยช่วยไทยพลัส,8,-0.05337796273909878,0.125,0.0
+qwen/qwen3.5-flash-02-23,ไทยช่วยไทยพลัส,9,0.05337796273909878,-0.125,0.0
+qwen/qwen3.5-flash-02-23,ไทยช่วยไทยพลัส,10,0.18581446732336282,0.0,0.0

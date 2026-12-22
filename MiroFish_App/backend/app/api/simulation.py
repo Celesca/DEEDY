@@ -3250,7 +3250,7 @@ def start_marketfish_simulation():
         },
         "agent_configs": agent_configs,
         "event_config": {},
-        "llm_model": "gpt-4o-mini",
+        "llm_model": Config.LLM_MODEL_NAME,
         "generated_at": datetime.now().isoformat()
     }
     

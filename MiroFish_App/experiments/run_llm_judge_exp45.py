@@ -75,6 +75,36 @@ DIMENSIONS = (
 SENTIMENTS = ("negative", "neutral", "positive")
 STANCES = ("support", "oppose", "question", "unclear", "mixed")
 PREFERENCES = ("A", "B", "tie")
+
+
+def _comment_schema() -> dict:
+    return {
+        "type": "object",
+        "properties": {
+            **{dimension: {"type": "integer", "enum": [1, 2, 3, 4, 5]} for dimension in DIMENSIONS},
+            "sentiment": {"type": "string", "enum": list(SENTIMENTS)},
+            "stance": {"type": "string", "enum": list(STANCES)},
+        },
+        "required": [*DIMENSIONS, "sentiment", "stance"],
+        "additionalProperties": False,
+    }
+
+
+JUDGMENT_SCHEMA = {
+    "name": "blinded_judgment",
+    "strict": True,
+    "schema": {
+        "type": "object",
+        "properties": {
+            "comment_a": _comment_schema(),
+            "comment_b": _comment_schema(),
+            "more_likely_real": {"type": "string", "enum": list(PREFERENCES)},
+            "evidence_summary": {"type": "string"},
+        },
+        "required": ["comment_a", "comment_b", "more_likely_real", "evidence_summary"],
+        "additionalProperties": False,
+    },
+}
 URL_RE = re.compile(r"(?i)\b(?:https?://|www\.)\S+")
 EMAIL_RE = re.compile(r"(?i)\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b")
 MENTION_RE = re.compile(r"(?<!\w)@[A-Za-z0-9_.-]+")
@@ -219,12 +249,13 @@ def build_pairs(
     synthetic = sorted(read_jsonl(synthetic_path), key=lambda row: str(row.get("job_key")))
     if len(synthetic) != 800 or any(row.get("status") != "ok" for row in synthetic):
         raise ValueError("Expected 800 successful Experiment 4--5 synthetic calls")
+    # The number of calls with a visible reaction depends on the generation run
+    # (741 in the 31 August run), so it is reported rather than asserted.
     by_campaign: dict[str, list[dict]] = defaultdict(list)
     for record in synthetic:
         if has_visible_synthetic_reaction(record):
             by_campaign[str(record["campaign"])].append(record)
-    if sum(map(len, by_campaign.values())) != 741:
-        raise ValueError("Expected 741 calls with at least one visible synthetic reaction")
+    print(f"calls with a visible synthetic reaction: {sum(map(len, by_campaign.values()))}")
 
     real = load_real_comments(real_path)
     selected_real: dict[str, list[dict]] = {}
@@ -380,7 +411,9 @@ def call_job(
         "temperature": temperature,
         "max_tokens": max_tokens,
         "seed": request_seed,
-        "response_format": {"type": "json_object"},
+        # Strict structured output: plain json_object let the judge emit
+        # out-of-schema values (e.g. a stance in the sentiment field) on a few calls.
+        "response_format": {"type": "json_schema", "json_schema": JUDGMENT_SCHEMA},
     }
     started = time.monotonic()
     last_error = ""
@@ -709,7 +742,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--scenarios", type=Path, default=Path("/app/experiments/exp45_scenarios.json"))
     parser.add_argument("--output", type=Path, default=Path("/app/result"))
     parser.add_argument("--model", default=JUDGE_MODEL)
-    parser.add_argument("--max-tokens", type=int, default=2200)
+    parser.add_argument("--max-tokens", type=int, default=4096)
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--concurrency", type=int, default=20)
     parser.add_argument("--retries", type=int, default=8)
@@ -779,7 +812,7 @@ def main() -> int:
     key = api_key()
     if not is_real_key(key):
         raise RuntimeError("A real OPENROUTER_API_KEY is required")
-    base_url = os.environ.get("OPENAI_BASE_URL", "https://openrouter.ai/api/v1")
+    base_url = os.environ.get("LLM_BASE_URL") or os.environ.get("OPENAI_BASE_URL", "https://openrouter.ai/api/v1")
     validate_key(base_url, key)
     calls_path = args.output / "llm_judge_exp45_calls.jsonl"
     records = load_resume(calls_path)

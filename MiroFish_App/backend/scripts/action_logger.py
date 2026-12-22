@@ -109,7 +109,7 @@ class PlatformActionLogger:
             "platform": self.platform,
             "seed": config.get("seed", 42), # Phase 7.4 config logging
             "agents_count": entry["agents_count"],
-            "model": config.get("model", "gpt-4o-mini"),
+            "model": config.get("model", "deepseek/deepseek-v4-flash-0731"),
             "date_cutoff": config.get("time_config", {}).get("simulated_date", "None")
         }
         with open(snapshot_path, 'w', encoding='utf-8') as f:

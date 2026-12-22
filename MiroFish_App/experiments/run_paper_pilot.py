@@ -165,6 +165,7 @@ def load_campaigns(summary_path: Path, threads_path: Path) -> list[CampaignProfi
             "reply_links": 0,
             "likes": [],
             "comments": 0,
+            "comment_ids": set(),
         }
     )
     for record in read_jsonl(threads_path):
@@ -175,7 +176,8 @@ def load_campaigns(summary_path: Path, threads_path: Path) -> list[CampaignProfi
         stats = thread_stats[name]
         stats["post_counts"].append(len(comments))
         stats["comments"] += len(comments)
-        for comment in comments:
+        for index, comment in enumerate(comments):
+            stats["comment_ids"].add((record.get("post_url"), str(comment.get("comment_id") or index)))
             author = str(comment.get("author") or "").strip()
             if author:
                 stats["authors"].add(author)
@@ -195,7 +197,8 @@ def load_campaigns(summary_path: Path, threads_path: Path) -> list[CampaignProfi
             if not stats:
                 raise ValueError(f"Campaign {name!r} is missing from {threads_path}")
             total = int(row["Total_Comments"])
-            if total != stats["comments"]:
+            # The crawl repeats a few comments verbatim; a de-duplicated summary is also valid.
+            if total not in (stats["comments"], len(stats["comment_ids"])):
                 raise ValueError(
                     f"Comment-count mismatch for {name}: summary={total}, "
                     f"threads={stats['comments']}"

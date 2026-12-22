@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
 import hashlib
 import html
 import json
@@ -26,11 +27,11 @@ FACEBOOK_ORIGIN = "https://www.facebook.com"
 DEFAULT_OUTPUT = Path(__file__).resolve().parent / "output" / "facebook_comments.jsonl"
 
 POST_PATH_PATTERNS = (
-    re.compile(r"/[^/?#]+/posts/(?:pfbid)?[A-Za-z0-9_-]+", re.IGNORECASE),
-    re.compile(r"/groups/[^/?#]+/posts/[A-Za-z0-9_-]+", re.IGNORECASE),
+    re.compile(r"/[^/?#]+/posts/[^/?#]+", re.IGNORECASE),
+    re.compile(r"/groups/[^/?#]+/posts/[^/?#]+", re.IGNORECASE),
     re.compile(r"/permalink\.php", re.IGNORECASE),
     re.compile(r"/story\.php", re.IGNORECASE),
-    re.compile(r"/photo(?:\.php|/)", re.IGNORECASE),
+    re.compile(r"/photos?(?:\.php|/)", re.IGNORECASE),
     re.compile(r"/(?:watch|videos|reel)/", re.IGNORECASE),
 )
 
@@ -63,6 +64,9 @@ class ExtractedComment:
     raw_text: str
     author: str | None
     permalink: str | None
+    comment_id: str | None = None
+    parent_comment_id: str | None = None
+    depth: int = 0
 
 
 class FacebookPageParser(HTMLParser):
@@ -194,6 +198,69 @@ def clean_comment(raw_text: str, explicit_author: str | None = None) -> Extracte
     return ExtractedComment(text=text, raw_text=raw_text.strip(), author=author, permalink=None)
 
 
+COMMENT_LABEL = re.compile(r"^(?:ความคิดเห็นจาก)\s+(?P<author>.+?)(?:\s+เมื่อ\s.*)?$")
+REPLY_LABEL = re.compile(
+    r"^ข้อความตอบกลับจาก\s+(?P<author>.+?)\s+ต่อความคิดเห็นของ\s+(?P<target>.+)$"
+)
+REPLY_TO_REPLY_LABEL = re.compile(
+    r"^(?P<author>.+?)\s+ตอบกลับการตอบกลับของ\s+(?P<target>.+)$"
+)
+
+
+def parse_comment_label(label: str) -> tuple[str, str, str] | None:
+    """Classify a comment article's aria-label as (kind, author, target text).
+
+    Facebook renders a thread as flat sibling articles, so the label is the only
+    place that says who replied to whom: "ความคิดเห็นจาก A" is a top-level comment,
+    "ข้อความตอบกลับจาก A ต่อความคิดเห็นของ B" a reply to B's comment, and
+    "A ตอบกลับการตอบกลับของ B" a reply to B's reply (target still carries the time).
+    """
+    label = re.sub(r"\s+", " ", label or "").strip()
+    for kind, pattern in (("reply", REPLY_LABEL), ("reply_to_reply", REPLY_TO_REPLY_LABEL),
+                          ("top", COMMENT_LABEL)):
+        match = pattern.match(label)
+        if match:
+            return kind, match["author"].strip(), (match.groupdict().get("target") or "").strip()
+    return None
+
+
+def normalize_comment_id(raw_id: object) -> str | None:
+    """Facebook link ids are either numeric or base64 of "comment:<post>_<id>"."""
+    value = str(raw_id or "").strip()
+    if not value or value.isdigit():
+        return value or None
+    try:
+        decoded = base64.b64decode(value + "=" * (-len(value) % 4), validate=True).decode("utf-8")
+    except (ValueError, UnicodeDecodeError):
+        return value
+    return decoded.rsplit("_", 1)[-1] if decoded.startswith("comment:") else value
+
+
+def _resolve_label_parents(items: list[dict[str, Any]], ids: dict[Any, str]) -> dict[Any, str | None]:
+    """Map dom_index -> parent id using each article's label, in document order."""
+    parents: dict[Any, str | None] = {}
+    thread_root: str | None = None
+    latest_by_author: dict[str, str] = {}
+    for item in items:
+        dom, cid = item.get("dom_index"), ids[item.get("dom_index")]
+        parsed = parse_comment_label(str(item.get("aria_label") or ""))
+        if parsed is None:
+            continue
+        kind, author, target = parsed
+        if kind == "top":
+            thread_root, latest_by_author = cid, {}
+            parents[dom] = None
+        elif kind == "reply":
+            parents[dom] = thread_root
+        else:
+            # Longest known author name that starts the target text wins.
+            names = [n for n in latest_by_author if target == n or target.startswith(n + " ")]
+            best = max(names, key=len) if names else None
+            parents[dom] = latest_by_author[best] if best else thread_root
+        latest_by_author[author] = cid
+    return parents
+
+
 def extract_comments(page_html: str, max_comments: int) -> tuple[str | None, list[ExtractedComment]]:
     """Read the JSON payload injected by the Crawl4AI interaction script."""
     encoded_payload = parse_page(page_html).payload
@@ -208,28 +275,68 @@ def extract_comments(page_html: str, max_comments: int) -> tuple[str | None, lis
     post_text = payload.get("post_text") or None
     if max_comments <= 0:
         return post_text, []
-    comments: list[ExtractedComment] = []
-    seen: set[str] = set()
-    for item in payload.get("comments", []):
-        if not isinstance(item, dict):
-            continue
-        parsed = clean_comment(
+    items = [item for item in payload.get("comments", []) if isinstance(item, dict)]
+    # Keep only real comment articles when labels identify them; this drops the
+    # sidebar/notification articles that share role="article".
+    labelled = [i for i in items if parse_comment_label(str(i.get("aria_label") or ""))]
+    items = labelled or items
+
+    # Reply structure, strongest signal first: an explicit parent id from a
+    # reply link, then the label ("A replied to B"), then DOM nesting.
+    ids_by_dom = {
+        item.get("dom_index"): normalize_comment_id(item.get("comment_id")) or f"dom:{item.get('dom_index')}"
+        for item in items
+    }
+    label_parent = _resolve_label_parents(items, ids_by_dom) if labelled else {}
+    parent_by_dom: dict[Any, str | None] = {}
+    for item in items:
+        dom = item.get("dom_index")
+        parent_by_dom[dom] = (
+            normalize_comment_id(item.get("parent_comment_id"))
+            or label_parent.get(dom)
+            or ids_by_dom.get(item.get("dom_parent_index"))
+        )
+    parent_of_id = {ids_by_dom[d]: p for d, p in parent_by_dom.items()}
+
+    parsed_by_dom: dict[Any, ExtractedComment | None] = {}
+    for item in items:
+        parsed_by_dom[item.get("dom_index")] = clean_comment(
             str(item.get("raw_text") or ""),
             explicit_author=str(item.get("author") or "") or None,
         )
-        if parsed is None:
+
+    def kept_parent(parent_id: str | None) -> str | None:
+        # A parent without text (sticker/photo only) is skipped; attach to its parent.
+        dropped = {ids_by_dom[d] for d, c in parsed_by_dom.items() if c is None}
+        for _ in range(50):
+            if parent_id not in dropped:
+                return parent_id
+            parent_id = parent_of_id.get(parent_id)
+        return None
+
+    comments: list[ExtractedComment] = []
+    seen: set[str] = set()
+    for item in items:
+        dom_index = item.get("dom_index")
+        parsed = parsed_by_dom[dom_index]
+        comment_id = ids_by_dom[dom_index]
+        if parsed is None or comment_id in seen:
             continue
-        permalink = canonicalize_facebook_url(str(item.get("permalink") or ""))
-        key = re.sub(r"\s+", " ", parsed.text).casefold()
-        if key in seen:
-            continue
-        seen.add(key)
+        seen.add(comment_id)
+        parent_id = kept_parent(parent_by_dom[dom_index])
+        depth, cursor = 0, parent_id
+        while cursor and depth < 50:
+            depth += 1
+            cursor = kept_parent(parent_of_id.get(cursor))
         comments.append(
             ExtractedComment(
                 text=parsed.text,
                 raw_text=parsed.raw_text,
                 author=parsed.author,
-                permalink=permalink,
+                permalink=canonicalize_facebook_url(str(item.get("permalink") or "")),
+                comment_id=comment_id,
+                parent_comment_id=parent_id,
+                depth=depth,
             )
         )
         if len(comments) >= max_comments:
@@ -237,13 +344,17 @@ def extract_comments(page_html: str, max_comments: int) -> tuple[str | None, lis
     return post_text, comments
 
 
-def make_interaction_script(scroll_rounds: int, click_rounds: int) -> str:
-    """Build JavaScript that expands visible comment controls and serializes the DOM.
+def make_interaction_script(scroll_rounds: int, click_rounds: int, stop_at: int = 0) -> str:
+    """Build JavaScript that loads the full comment thread and serializes the DOM.
 
-    Selectors use accessible roles, labels, and stable post-message attributes rather
-    than Facebook's generated class names. Facebook changes its DOM frequently, so
-    this script intentionally keeps the extraction payload simple and auditable.
+    Facebook opens a post in a modal dialog whose comment list scrolls on its own,
+    so the loop scrolls that container (not the window), switches the sort to "All
+    comments", and keeps clicking "view N replies" / "view more comments" until the
+    comment count stops growing. Selectors use accessible roles and labels rather
+    than generated class names; Facebook changes its DOM frequently, so the payload
+    stays simple and auditable.
     """
+    rounds = max(int(scroll_rounds), int(click_rounds))
     return rf"""
 return await (async () => {{
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -252,57 +363,125 @@ return await (async () => {{
     const style = window.getComputedStyle(node);
     return rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden';
   }};
+  const labelOf = (node) => (node.innerText || node.getAttribute('aria-label') || '').trim();
   const expansionPattern = /(?:view|see|load|more|previous).*?(?:comment|repl)|(?:ดู|โหลด).*?(?:ความคิดเห็น|ความเห็น|การตอบกลับ)|ความคิดเห็นก่อนหน้า|^\s*\d[\d,.]*\s*(?:comments?|replies)\s*$|^\s*(?:ความคิดเห็น|ความเห็น|การตอบกลับ)\s*\d[\d,.]*\s*(?:รายการ)?\s*$/i;
   const moreTextPattern = /^(?:see more|more|ดูเพิ่มเติม|เพิ่มเติม)$/i;
+  const sortPattern = /^(?:เกี่ยวข้องมากที่สุด|ใหม่ล่าสุด|most relevant|newest|top comments)$/i;
+  const allCommentsPattern = /^(?:ความคิดเห็นทั้งหมด|all comments)/i;
+  const commentArticles = () => document.querySelectorAll('[role="article"][aria-label]');
 
-  for (let round = 0; round < {int(click_rounds)}; round += 1) {{
-    const controls = [...document.querySelectorAll('button, [role="button"]')]
-      .filter((node) => visible(node) && expansionPattern.test((node.innerText || node.getAttribute('aria-label') || '').trim()))
-      .slice(0, 12);
-    if (!controls.length) break;
-    for (const control of controls) {{
-      try {{ control.click(); await sleep(450); }} catch (_) {{}}
-    }}
-    await sleep(900);
+  // The comment list lives in the tallest scrollable element that holds comment
+  // articles, preferring one inside a dialog; fall back to the page itself.
+  const findScroller = () => {{
+    const found = [...document.querySelectorAll('div')].filter((node) =>
+      /(auto|scroll)/.test(window.getComputedStyle(node).overflowY) &&
+      node.scrollHeight > node.clientHeight + 100 && node.clientHeight > 250 &&
+      visible(node) && node.querySelector('[role="article"][aria-label]'));
+    const inDialog = found.filter((node) => node.closest('[role="dialog"]'));
+    const pool = inDialog.length ? inDialog : found;
+    pool.sort((a, b) => b.scrollHeight - a.scrollHeight);
+    return pool[0] || document.scrollingElement;
+  }};
+
+  for (let wait = 0; wait < 20 && !commentArticles().length; wait += 1) await sleep(500);
+
+  // Reels start with the comment panel closed. The action column lists numeric
+  // buttons top to bottom: reactions, comments, shares. Open the comments one.
+  if (!commentArticles().length && /\/reel\//.test(location.pathname)) {{
+    const counts = [...document.querySelectorAll('[role="button"]')]
+      .filter((node) => visible(node) && /^[\d.,]+\s*(?:พัน|หมื่น|แสน|ล้าน|[KkMm])?$/.test(labelOf(node)))
+      .sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top);
+    if (counts.length >= 2) counts[1].click();
+    for (let wait = 0; wait < 20 && !commentArticles().length; wait += 1) await sleep(500);
   }}
 
-  for (const control of [...document.querySelectorAll('button, [role="button"]')]) {{
-    const label = (control.innerText || control.getAttribute('aria-label') || '').trim();
-    if (visible(control) && moreTextPattern.test(label)) {{
+  try {{
+    const sortButton = [...document.querySelectorAll('[role="button"]')]
+      .find((node) => visible(node) && sortPattern.test(labelOf(node)));
+    if (sortButton) {{
+      sortButton.scrollIntoView({{ block: 'center' }});
+      sortButton.click();
+      await sleep(1200);
+      const choice = [...document.querySelectorAll('[role="menu"] *, [role="menuitem"], [role="menuitemradio"], [role="option"]')]
+        .find((node) => visible(node) && allCommentsPattern.test(labelOf(node).split('\n')[0].trim()));
+      if (choice) {{ choice.click(); await sleep(3000); }}
+    }}
+  }} catch (_) {{}}
+
+  const stopAt = {int(stop_at)};
+  let last = -1;
+  let stable = 0;
+  for (let round = 0; round < {rounds}; round += 1) {{
+    const scroller = findScroller();
+    const onPage = scroller === document.scrollingElement;
+    const scope = onPage ? document : scroller;
+    const controls = [...scope.querySelectorAll('[role="button"], button')]
+      .filter((node) => visible(node) && expansionPattern.test(labelOf(node)))
+      .slice(0, 25);
+    for (const control of controls) {{
+      try {{ control.scrollIntoView({{ block: 'center' }}); control.click(); await sleep(400); }} catch (_) {{}}
+    }}
+    if (onPage) window.scrollBy(0, Math.max(window.innerHeight * 0.85, 700));
+    else scroller.scrollTop = scroller.scrollHeight;
+    await sleep(1300);
+    const count = commentArticles().length;
+    if (stopAt && count >= stopAt) break;
+    stable = count === last ? stable + 1 : 0;
+    if (stable >= 4) break;
+    last = count;
+  }}
+
+  const moreScope = findScroller();
+  for (const control of [...(moreScope === document.scrollingElement ? document : moreScope).querySelectorAll('[role="button"], button')]) {{
+    if (visible(control) && moreTextPattern.test(labelOf(control))) {{
       try {{ control.click(); }} catch (_) {{}}
     }}
   }}
-
-  for (let round = 0; round < {int(scroll_rounds)}; round += 1) {{
-    window.scrollBy(0, Math.max(window.innerHeight * 0.85, 700));
-    await sleep(800);
-  }}
+  await sleep(500);
 
   const postMessage = document.querySelector('[data-ad-preview="message"], [data-ad-comet-preview="message"]');
   const comments = [];
   const articles = [...document.querySelectorAll('[role="article"]')];
-  for (const article of articles) {{
+  const commentIds = (article) => {{
+    // A reply link may carry reply_comment_id (self) and comment_id (parent);
+    // otherwise comment_id is the comment's own (base64) id. Skip links inside
+    // nested replies.
+    for (const link of article.querySelectorAll('a[href*="comment_id="]')) {{
+      if (link.closest('[role="article"]') !== article) continue;
+      try {{
+        const params = new URL(link.href, location.href).searchParams;
+        const reply = params.get('reply_comment_id');
+        const top = params.get('comment_id');
+        if (reply) return {{ id: reply, parent: top || '' }};
+        if (top) return {{ id: top, parent: '' }};
+      }} catch (_) {{}}
+    }}
+    return {{ id: '', parent: '' }};
+  }};
+  for (const [domIndex, article] of articles.entries()) {{
     if (article === postMessage || article.contains(postMessage)) continue;
-    const rawText = (article.innerText || '').trim();
+    // innerText of a comment includes its nested replies; strip them.
+    let rawText = (article.innerText || '').trim();
+    for (const nested of article.querySelectorAll('[role="article"]')) {{
+      const nestedText = (nested.innerText || '').trim();
+      if (nestedText) rawText = rawText.replace(nestedText, '').trim();
+    }}
     if (!rawText) continue;
-    const aria = article.getAttribute('aria-label') || '';
     const parentArticle = article.parentElement && article.parentElement.closest('[role="article"]');
-    const hasCommentPermalink = Boolean(article.querySelector('a[href*="comment_id="], a[href*="reply_comment_id="]'));
-    // On direct post pages, Facebook now also renders top-level comments as
-    // sibling articles without a useful aria-label. The post article was
-    // excluded above, so remaining text-bearing articles are comment candidates.
-    const looksLikeComment = Boolean(parentArticle) || hasCommentPermalink ||
-      /comment|reply|ความคิดเห็น|ความเห็น|ตอบกลับ/i.test(aria) || Boolean(rawText);
-    if (!looksLikeComment) continue;
-
     const profileLink = article.querySelector('a[role="link"] strong, a[role="link"] span');
     const permalinkNode = [...article.querySelectorAll('a[href]')].find((a) =>
       /\/posts\/|story_fbid=|\/permalink\.php|\/photo|\/videos\/|\/reel\//i.test(a.getAttribute('href') || '')
     );
+    const ids = commentIds(article);
     comments.push({{
       raw_text: rawText,
+      aria_label: article.getAttribute('aria-label') || '',
       author: profileLink ? (profileLink.innerText || '').trim() : '',
-      permalink: permalinkNode ? permalinkNode.href : ''
+      permalink: permalinkNode ? permalinkNode.href : '',
+      comment_id: ids.id,
+      parent_comment_id: ids.parent,
+      dom_index: domIndex,
+      dom_parent_index: parentArticle ? articles.indexOf(parentArticle) : -1
     }});
   }}
 
@@ -313,6 +492,7 @@ return await (async () => {{
     comments,
     diagnostics: {{
       article_count: articles.length,
+      comment_article_count: commentArticles().length,
       comment_permalink_count: document.querySelectorAll('a[href*="comment_id="], a[href*="reply_comment_id="]').length,
       dialog_count: document.querySelectorAll('[role="dialog"]').length,
       login_form_count: document.querySelectorAll('form[action*="login"], input[name="email"]').length
@@ -322,7 +502,7 @@ return await (async () => {{
   const payloadNode = document.createElement('script');
   payloadNode.id = 'deedy-facebook-payload';
   payloadNode.type = 'application/json';
-  payloadNode.textContent = JSON.stringify(payload).replace(/</g, '\u003c');
+  payloadNode.textContent = JSON.stringify(payload).replace(/</g, '<');
   document.body.appendChild(payloadNode);
 }})();
 """
@@ -343,8 +523,11 @@ def is_authentication_page(url: str, page_html: str) -> bool:
     )
 
 
-def record_id(post_url: str, comment_text: str) -> str:
-    payload = f"{post_url}\0{re.sub(r'\s+', ' ', comment_text).strip()}"
+def record_id(post_url: str, comment_text: str, comment_id: str | None = None) -> str:
+    # A real Facebook comment id keeps identical texts ("555") as separate nodes;
+    # DOM-position ids are not stable across runs, so those fall back to the text.
+    stable_id = comment_id if comment_id and not comment_id.startswith("dom:") else ""
+    payload = f"{post_url}\0{stable_id or re.sub(r'\s+', ' ', comment_text).strip()}"
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:24]
 
 
@@ -404,6 +587,7 @@ async def crawl_page(
     scroll_rounds: int,
     click_rounds: int,
     verbose: bool,
+    max_comments: int = 0,
 ) -> Any:
     from crawl4ai import CacheMode, CrawlerRunConfig
 
@@ -411,11 +595,13 @@ async def crawl_page(
         cache_mode=CacheMode.BYPASS,
         word_count_threshold=1,
         wait_until="domcontentloaded",
-        page_timeout=90_000,
+        page_timeout=90_000 + max(scroll_rounds, click_rounds) * 12_000,
         delay_before_return_html=2.0,
         locale=locale,
         timezone_id="Asia/Bangkok",
-        js_code=make_interaction_script(scroll_rounds, click_rounds),
+        js_code=make_interaction_script(
+            scroll_rounds, click_rounds, stop_at=max_comments + 25 if max_comments else 0
+        ),
         verbose=verbose,
     )
     return await crawler.arun(url=url, config=config)
@@ -456,6 +642,7 @@ async def collect_post(
         scroll_rounds=args.scroll_rounds,
         click_rounds=args.click_rounds,
         verbose=args.verbose,
+        max_comments=args.max_comments,
     )
     final_url = str(getattr(result, "url", "") or post_url)
     page_html = str(getattr(result, "html", "") or "")
@@ -488,7 +675,7 @@ async def collect_post(
     collected_at = utc_now()
     records: list[dict[str, Any]] = []
     for index, comment in enumerate(comments, start=1):
-        item_id = record_id(post_url, comment.text)
+        item_id = record_id(post_url, comment.text, comment.comment_id)
         if item_id in seen_ids:
             continue
         record: dict[str, Any] = {
@@ -498,6 +685,9 @@ async def collect_post(
             "post_url": canonicalize_facebook_url(final_url) or post_url,
             "comment_permalink": comment.permalink,
             "comment_index": index,
+            "comment_id": comment.comment_id,
+            "parent_comment_id": comment.parent_comment_id,
+            "reply_depth": comment.depth,
             "comment_text": comment.text,
             "post_text": post_text,
             "collected_at": collected_at,

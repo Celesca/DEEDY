@@ -25,7 +25,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 ENV_PATH = os.path.join(
-    os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), ".env"
+    os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), ".env"
 )
 
 
@@ -204,7 +204,7 @@ def main():
     args = ap.parse_args()
 
     load_env()
-    api_key = os.environ.get("LLM_API_KEY") or os.environ.get("OPENAI_API_KEY")
+    api_key = os.environ.get("OPENROUTER_API_KEY") or os.environ.get("LLM_API_KEY") or os.environ.get("OPENAI_API_KEY")
     base_url = os.environ.get("LLM_BASE_URL", "https://openrouter.ai/api/v1")
     model = args.model or os.environ.get("LLM_MODEL_NAME", "qwen/qwen3-30b-a3b-instruct-2507")
     if not api_key or "your_" in api_key:

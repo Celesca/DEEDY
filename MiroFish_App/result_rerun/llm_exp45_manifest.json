@@ -1,0 +1,93 @@
+{
+  "schema_version": "1.0",
+  "generated_at_utc": "2026-10-25T08:28:52.077892+00:00",
+  "runner": {
+    "path": "experiments/run_llm_exp45.py",
+    "sha256": "68a6ec3730911e0588d33e72c7e1b9cba3d926fe78acb2030faa6138421140fe"
+  },
+  "inputs": {
+    "scenarios": {
+      "sha256": "aa941a3e8ff38cd1b7e67aead0ca63aedfaf2be7eca305a3ed1e0b1ee07d6db3",
+      "prompt_input": true
+    },
+    "ground_truth_summary": {
+      "sha256": "325c1895b497fab9399ec4e80031153d13038dd2791043fa60095620df8a380c",
+      "prompt_input": false,
+      "use": "post-generation scoring only"
+    }
+  },
+  "openrouter": {
+    "base_url": "https://openrouter.ai/api/v1",
+    "models": [
+      "deepseek/deepseek-v4-flash-0731",
+      "qwen/qwen3.5-flash-02-23"
+    ],
+    "key_validated": true
+  },
+  "parameters": {
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ],
+    "agents_per_call": 8,
+    "feeds": [
+      "chronological",
+      "popularity",
+      "interest"
+    ],
+    "networks": [
+      "post_affiliation_proxy",
+      "matched_random"
+    ],
+    "exp5_variants": [
+      "baseline",
+      "clarity_frame"
+    ],
+    "reasoning_enabled": false,
+    "temperature": 0.8
+  },
+  "row_counts": {
+    "calls": 800,
+    "metrics": 800,
+    "exp5_pairs": 100
+  },
+  "actual_cost_usd": 0.23848817,
+  "interpretation_limits": [
+    "Rationale summaries are model-stated observable explanations, not private chain-of-thought.",
+    "Experiment 4 is a prompt-conditioned cognitive panel, not a full OASIS network trajectory.",
+    "The post-affiliation graph is a proxy because the crawl contains no reply-parent links.",
+    "The aggregate real-data target is scoring-only but is not an independent campaign holdout.",
+    "No authentic comment text, author identifier, post URL, real sentiment ratio, or real-data summary was sent to the LLM."
+  ],
+  "artifacts": {
+    "llm_exp45_plan.json": {
+      "sha256": "28095285da0a6c83e6726c98b36bac0f456e6c59252e00d6a240c51a3f8ef0c1"
+    },
+    "llm_exp45_calls.jsonl": {
+      "sha256": "200737036c539fa7cc1c07d77542fbc4d2cc72cff39e47905b6ac564d0141f39"
+    },
+    "llm_exp45_metrics.jsonl": {
+      "sha256": "bd9d0353a1f56cd1a5c423648babde26356df55e0b4fd0048b4a297f41946194"
+    },
+    "llm_exp45_overall_summary.csv": {
+      "sha256": "f464f308b29ecea3149511d498c3fcdbb91c7be7e42a42f5e8649de8bcaa7d00"
+    },
+    "llm_exp45_campaign_summary.csv": {
+      "sha256": "04e577c396fe1d9ec250c75a5f958b53b9119a38e084555b605da3aef0dbcfb1"
+    },
+    "llm_exp5_llm_paired_deltas.csv": {
+      "sha256": "306527eb9704e0c3b75e61842e5a1710b16ab72783224f3506e2b414ca6bacae"
+    },
+    "LLM_EXP45_RESULTS.md": {
+      "sha256": "6fe018d24f5445aeac2d6b1823925e0472d5ba9f96fe018c9097f1d0f882167f"
+    }
+  }
+}
