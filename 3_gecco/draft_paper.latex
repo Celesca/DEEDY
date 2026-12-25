@@ -33,9 +33,10 @@ are the fidelity of visible reactions within prespecified user
 cohorts and the fidelity of aggregate reply structure and timing on
 held-out event days. Uniform allocation, fixed cohort priority, and
 an uncertainty rule test the value of adaptive allocation, while
-budget-matched random search tests the value of evolution. A secondary
-experiment measures whether conditioning on the first observed day
-changes the routing advantage on the next day. Experiments are pending.
+budget-matched random and coordinate search test the value of
+evolution. A secondary experiment varies access to observed first-day
+context. The pipeline has been tested on synthetic traces. Empirical
+evaluation is pending.
 \end{abstract}
 
 \ccsdesc[500]{Computing methodologies~Multi-agent systems}
@@ -57,16 +58,17 @@ We ask whether a router that chooses \emph{who} receives an LLM call
 and \emph{when} improves behavioral and system-level fidelity at the
 same inference budget. We evolve a routing rule over agent groups and
 the current timeline state. Decisions from the stochastic policy and
-the LLM both update the same timeline. We evaluate complete rollouts
-against held-out English-language event discussions from X (Twitter)
-and Facebook.
+the LLM both update the same timeline. The planned evaluation compares
+complete rollouts against held-out English-language event discussions
+from X (Twitter) and Facebook.
 
 The contributions are a decision-level routing method with explicit
 budget control and a temporal evaluation that separates the benefit
 of routing from the benefit of evolutionary search. We test the
-joint claim on cohort-level reactions and interaction-driven
-outcomes, then examine first-day conditioning and marginal returns
-to additional calls as secondary questions.
+joint claim on cohort-level reactions and interaction-driven outcomes.
+We perturb message visibility to test whether the routing advantage
+depends on feedback in the simulator. First-day conditioning and
+marginal returns to additional calls are secondary analyses.
 
 \section{Related Work}
 
@@ -169,6 +171,15 @@ evolutionary operators add value under a matched search budget.
 We use budget-indexed optimizer traces and common checkpoints,
 following anytime assessment principles for black-box optimization
 \cite{hansen2022}.
+
+Chaturvedi et al.\ test an evolved foraging controller by disabling
+inter-agent sensing and measuring the change in aggregation
+\cite{chaturvedi2026swarming}. Our feed-delay experiment similarly
+changes the information available to the agents while holding the
+evolved parameters fixed. Ye et al.\ compare evolutionary algorithms
+across controlled benchmark instances and show that rankings can
+change with the fitness landscape \cite{ye2026blockbench}. This
+motivates examining router search across events and seeds.
 
 For the data representation, PHEME shows how responding tweets can
 be organized into timestamped conversations with parent edges, and
@@ -282,9 +293,16 @@ all remaining slots for the LLM. Because the future slot count is
 fixed and the router uses only the current view, this gives exactly
 $K$ calls without using future messages.
 
-A real-valued genetic algorithm searches bounded coefficients
-and the base threshold. Tournament selection, crossover, and
-mutation operate on this genome. For development rollouts, candidate fitness is
+The genome has ten real-valued entries in $[-2,2]$. They comprise
+three cohort offsets, three context weights, three cohort-specific
+entropy weights, and the base threshold. The pacing coefficient is fixed
+at $\lambda=2$. The steady-state GA retains the four best genomes
+seen so far. It selects each parent by tournament of size three and
+forms a child by independently interpolating each coordinate.
+Gaussian mutation ($\sigma=0.5$) perturbs one randomly selected
+coordinate and independently perturbs each other coordinate with
+probability $0.15$. Offspring are clipped to the search bounds.
+For calibration rollouts, candidate fitness is
 \begin{equation}
   F(\theta)=\tfrac{1}{2}\,\overline{L}_{\mathrm{group}}(\theta)
             +\tfrac{1}{2}\,\overline{L}_{\mathrm{system}}(\theta),
@@ -334,9 +352,11 @@ For example, an observed contributor can have low, high, or no
 recorded prior activity under the observation protocol. The
 simulated roster and potential newcomer slots are sampled from
 development-fitted priors. The held-out list of contributors is
-used only for scoring. Feasibility requires stable actor keys,
-adequate coverage of parent edges, and enough independent events
-and supported cohorts on each platform.
+used only for scoring. Use a development pilot to set minimum
+support for resolved trees, replies, and distinct authors by
+cohort. Set the holdout size using variability across independent
+events. Record exclusions and lock eligibility before evaluating
+held-out policies.
 
 \subsection{Comparisons and budget controls}
 
@@ -365,13 +385,18 @@ differently from the gain due to evolutionary search.
 Group-only and context-only refits test which inputs support the
 routing effect. A feedback sensitivity experiment delays the
 visibility of published user messages while preserving the seed
-posts. Apply the same delay to evolved and uniform arms and report
-the change in the routing advantage. This tests whether the measured
-gain is sensitive to the propagation of simulated messages.
+posts and the warm-up. Keep both policies and their call quotas
+fixed. Measure the paired loss reduction relative to uniform under
+the delayed feed and subtract the same reduction under the normal
+feed. Also measure the number of slots with
+visible reply targets, the allocation of calls by cohort and hour,
+and the share of calls forced by $K_t=N_t$. These diagnostics
+distinguish changes in opportunity, allocation, and response volume.
+The intervention concerns information flow within the simulated feed.
 
 All routed arms share $K$, the LLM snapshot, a common request format,
-input and output token limits, and a common upper bound on inference
-spend. The test operating point is frozen using development data.
+token limits, and configured provider price ceilings. The test
+operating point is frozen using development data.
 Record achieved calls, billed tokens or compute, failures, and
 wall-clock time. If realized spend differs materially, compare
 fidelity on overlapping spend using the budget sweep. The zero-call
@@ -383,8 +408,13 @@ cost. Neither analysis selects the operating point after test.
 
 \subsection{Optimizer performance}
 
-Run each search method from repeated independent search seeds, with
-shared initial candidates and rollout seed panels where applicable.
+For each search seed, all three optimizers start from the same four
+uniformly sampled genomes and use the same rollout seed panel.
+Random search continues sampling uniformly. Coordinate search tries
+one direction per evaluation and tries the other if the first fails
+to improve fitness. It halves the step after a sweep, with a
+minimum of $0.125$. Repeat the comparison across independent search
+seeds.
 Count a scored candidate as one objective evaluation and log all
 rollouts, inference tokens, and elapsed time. Compare the best
 observed development fitness at fixed fractions of the search
@@ -394,8 +424,14 @@ rollouts to each optimizer's budget. Report the median and spread
 over optimizer seeds, along with calls and actual inference spend.
 When a target score can be set on pilot data in advance, report the
 fraction reaching it and the cost to reach it. Confirmatory events
-remain outside all search curves and target setting. The final
-comparison evaluates frozen incumbents under the same rollout budget.
+remain outside all search curves and target setting. For each
+optimizer, freeze the best checkpoint on the selection panel
+across the same number of search seeds. The final comparison
+evaluates these policies under the same rollout budget. Before
+fixing the search budget, repeat selected candidate evaluations
+to estimate fitness variation from rollouts and model responses,
+and measure how often distinct genomes allocate calls to the
+same slots on the calibration panel.
 
 \subsection{Endpoints and inference}
 
@@ -405,6 +441,9 @@ by action type and reaction to the event or its parent message
 using a frozen English codebook. Candidate labels include support,
 opposition, question, and other. Use the same coding procedure for
 both sources and report a blinded human audit and agreement.
+The pilot classifier uses English lexical rules. Validate it against
+blind human labels with parent context and report agreement by
+message source before using it for the primary analysis.
 Compute each cohort's author-weighted joint distribution of action
 and label, giving each contributing author the same weight.
 The cohort loss is the mean base-2 Jensen--Shannon divergence
@@ -452,11 +491,26 @@ raw records cannot be shared.
 
 \section{Scope and Status}
 
-The protocol targets public, visible event conversations under
-a common timeline abstraction and platform-specific observation
-limits. Access to usable traces and the empirical adequacy of
-the design are pending. This working draft contains the architecture and evaluation
-plan without simulation results.
+The protocol targets public, visible event conversations under a
+common timeline abstraction and platform-specific observation limits.
+A synthetic smoke test followed the workflow from search and policy
+selection through holdout scoring and replay. It exercised 62 live
+decision calls with the planned quotas and zero fallbacks. The live
+test used a single fictional holdout event, one search seed, and one
+candidate beyond the shared initialization per optimizer. These
+checks establish software behavior. Empirical validation requires
+audited traces, validated reaction labels, and multiple independent
+events and search seeds.
+
+\paragraph{Research software.}
+OpenAI ChatGPT assisted the implementation of the simulator,
+optimizer comparisons, trace replay, and evaluation harness, and
+helped verify the synthetic smoke test. The study configuration and
+inference ledger identify the decision model and deployment settings.
+The planned artifact includes commands for a synthetic run, a
+fixed trace for credential-free replay, and approved data or
+aggregates for regenerating the main figures
+\cite{daros2026reproducibility}.
 
 \begin{acks}
 OpenAI ChatGPT assisted with literature discovery, the working
@@ -465,7 +519,7 @@ The authors are responsible for the final writing and for
 verifying the sources, methods, and manuscript.
 \end{acks}
 
-\begin{thebibliography}{23}
+\begin{thebibliography}{26}
 
 \bibitem[Charlton et~al.(2016)]{charlton2016}
 Nathaniel Charlton, Colin Singleton, and Danica Vukadinovi\'c Greetham. 2016.
@@ -473,11 +527,28 @@ Nathaniel Charlton, Colin Singleton, and Danica Vukadinovi\'c Greetham. 2016.
 \newblock \emph{Royal Society Open Science} 3, Article 160162.
 \newblock \url{https://doi.org/10.1098/rsos.160162}.
 
+\bibitem[Chaturvedi et~al.(2026)]{chaturvedi2026swarming}
+Siddharth Chaturvedi, Ahmed El-Gazzar, and Marcel van Gerven. 2026.
+\newblock Emergence of Internal State-Modulated Swarming in Multi-Agent
+Patch Foraging System.
+\newblock In \emph{Proceedings of the Genetic and Evolutionary
+Computation Conference (GECCO '26)}. ACM, 87--95.
+\newblock \url{https://doi.org/10.1145/3795095.3805114}.
+
 \bibitem[Chen(2026)]{chen2026}
 Chung-Chi Chen. 2026.
 \newblock AgoraSim: A Hybrid Agent-Based Modeling Framework.
 \newblock arXiv:2607.05999.
 \newblock \url{https://arxiv.org/abs/2607.05999}.
+
+\bibitem[Da Ros et~al.(2026)]{daros2026reproducibility}
+Francesca Da Ros, Tarik Za\v{c}iragi\'{c}, Aske Plaat, Thomas B\"ack,
+and Niki van Stein. 2026.
+\newblock Assessing Reproducibility in Evolutionary Computation:
+A Case Study using Human- and LLM-based Assessment.
+\newblock In \emph{Proceedings of the Genetic and Evolutionary
+Computation Conference (GECCO '26)}. ACM, 13--22.
+\newblock \url{https://doi.org/10.1145/3795095.3805069}.
 
 \bibitem[Gao et~al.(2023)]{gao2023}
 Chen Gao, Xiaochong Lan, Zhihong Lu, Jinzhu Mao, Jinghua Piao,
@@ -635,6 +706,14 @@ Huchuan Lu, Chaochao Lu, Wanli Ouyang, Yu Qiao, Philip Torr, and Jing Shao.
 Million Agents.
 \newblock arXiv:2411.11581.
 \newblock \url{https://arxiv.org/abs/2411.11581}.
+
+\bibitem[Ye et~al.(2026)]{ye2026blockbench}
+Furong Ye, Frank Neumann, Thomas B\"ack, and Niki van Stein. 2026.
+\newblock Block-Bench: A Framework for Controllable and Transparent
+Discrete Optimization Benchmarking.
+\newblock In \emph{Proceedings of the Genetic and Evolutionary
+Computation Conference (GECCO '26)}. ACM, 68--77.
+\newblock \url{https://doi.org/10.1145/3795095.3805071}.
 
 \bibitem[Zubiaga et~al.(2016)]{zubiaga2016}
 Arkaitz Zubiaga, Elena Kochkina, Maria Liakata, Rob Procter, and

@@ -11,9 +11,9 @@
 | Track | **Complex Systems (CS) เหมาะที่สุด** เมื่อผลหลักแสดงว่าการวิวัฒน์กฎตัดสินใจระดับ agent เปลี่ยนรูปแบบที่เกิดจากปฏิสัมพันธ์ทั้งระบบอย่างไร EML เป็นทางเลือกเมื่อโฟกัสไปที่วิธีเรียนรู้ router มากกว่า dynamics ของ timeline [CS scope](https://gecco-2027.sigevo.org/Track?itemId=51) · [EML scope](https://gecco-2027.sigevo.org/Track?itemId=53) |
 | Novelty | จุดใหม่ที่ทดสอบคือเลือกใช้ LLM เป็นรายจังหวะใน **closed-loop rollout** และ optimize จาก trajectory ที่ action ก่อนหน้ามีผลต่อสิ่งที่คนถัดไปเห็น HiSim มี fixed-tier hybrid และ TriSim มี learned budget allocation สำหรับ user–item ranking อยู่แล้ว งานนี้ต้องชี้ให้เห็นว่าความต่างเรื่องวงจรป้อนกลับส่งผลต่อการวัดจริง [HiSim](https://aclanthology.org/2024.findings-acl.285/) · [TriSim v3](https://arxiv.org/html/2510.16366v3#S3) |
 | Evolutionary contribution | หลักฐานที่ต้องมีคือ GA พบ policy ที่ดีขึ้นด้วยจำนวน rollouts เท่ากัน หรือถึงคุณภาพที่กำหนดด้วยการค้นหาน้อยกว่า random และ local search แล้วตรวจแยกว่ากฎที่ค้นได้ยังใช้ได้บน event ใหม่ หาก GA เสมอกับ random search ข้ออ้างคงอยู่ที่ routing policy [GECCO review criteria](https://gecco-2027.sigevo.org/Call-for-Papers) |
-| ความพร้อม | Architecture และ protocol อยู่ในขั้นร่าง ผลหลักยังขึ้นกับข้อมูลจริงที่มีเวลา actor key และ parent edges ครบ กับจำนวนเหตุการณ์อิสระที่พอวัดผล หน่วยทดสอบคือเหตุการณ์ คอมเมนต์จำนวนมากจากเหตุการณ์เดียวเพิ่มข้อมูลในเหตุการณ์แต่ไม่ได้เพิ่มจำนวนหน่วยเปรียบเทียบ |
+| ความพร้อม | Pipeline ผ่านการทดสอบด้วย trace สังเคราะห์และ OpenRouter แล้ว พร้อมใช้ข้อมูลจริงที่ได้รับอนุญาตใน development pilot ส่วน confirmatory study ต้องผ่าน data audit, human coding และการประเมินความแปรปรวนก่อนกำหนดขนาด holdout หน่วยทดสอบคือเหตุการณ์อิสระ |
 | รูปแบบส่ง | ใช้ ACM SigConf 2 คอลัมน์ กระดาษ US Letter แบบ anonymous และ review สำหรับ Full Paper จำกัดเนื้อหา 8 หน้าไม่นับ references และ abstract 200 คำ ส่วน poster-only จำกัด 4 หน้ารวม references กำหนดส่ง abstract ของ full paper 18 ม.ค. 2027 และ full paper หรือ poster 25 ม.ค. 2027 ตามวันที่ประกาศ [Submission instructions](https://gecco-2027.sigevo.org/Paper%2BSubmission%2BInstructions) · [Important dates](https://gecco-2027.sigevo.org/Important-Dates) |
-| การส่งจริง | ใช้ร่างนี้เป็นเอกสารทำงาน ผู้เขียนต้องเขียนเนื้อหาสำหรับส่งด้วยตนเองและตรวจคำอ้างกับต้นฉบับ โดยเฉพาะ Related Work ผู้จัดระบุข้อจำกัดเรื่อง wholesale AI-generated text และให้เปิดเผยชื่อเครื่องมือและลักษณะการใช้ AI ใน Acknowledgments ใช้ artifact ที่รักษา double-blind และเตรียม executable code กับคำสั่ง reproduce ตามช่องทางของผู้จัด [Guidance for Authors](https://gecco-2027.sigevo.org/Conference%2BIntegrity%2Band%2BReproducibility:%2BGuidance%2Bfor%2BAuthors) |
+| การส่งจริง | ใช้ร่างนี้เป็นเอกสารทำงาน ผู้เขียนต้องตรวจแหล่งอ้างอิง วิเคราะห์ผล และรับผิดชอบข้อความสุดท้าย เปิดเผย AI ที่ใช้ทำโค้ดหรือทดลองใน Methods และ AI ที่ช่วยเขียนใน Acknowledgments ผู้จัดระบุข้อจำกัดเรื่อง wholesale AI-generated text เตรียม executable code กับคำสั่ง reproduce ตามช่องทางของผู้จัด [Guidance for Authors](https://gecco-2027.sigevo.org/Conference%2BIntegrity%2Band%2BReproducibility:%2BGuidance%2Bfor%2BAuthors) |
 
 อ้างอิง direction ล่าสุดบน branch v2 และข้อสรุปจาก consult เรื่องการคุมงบและการแบ่งวันทดสอบ [Direction](https://github.com/Celesca/DEEDY/blob/v2/docs/part2_gecco2027/direction.md) · [Consult](https://github.com/Celesca/DEEDY/blob/v2/docs/part2_gecco2027/consult/part2_consulting.md)
 
@@ -47,6 +47,16 @@ flowchart TD
 
 ตัวอย่าง เวลา 10:01 agent A เรียก LLM และถามรายละเอียดใต้โพสต์เปิดเหตุการณ์ เวลา 10:04 agent B เห็นคำถามใหม่และตอบด้วยกฎ ABM คำตอบของ B จะเป็นบริบทของ agent ถัดไป กลไกที่ทดสอบจึงรวมเส้นทางที่ LLM call หนึ่งครั้งเปลี่ยนโอกาสและผลของ action ในอนาคต
 
+### วิธีค้นหาที่โค้ดใช้
+
+| วิธี | การทำงาน |
+| --- | --- |
+| **Steady-state real-valued GA** | เก็บสี่ genome ที่ fitness ต่ำสุด เลือก parent สองตัวด้วย tournament ขนาดสาม แยกสัดส่วนการผสมรายพารามิเตอร์ แล้วเติม Gaussian noise (SD 0.5) ให้พารามิเตอร์หนึ่งตัวแน่นอน และให้ตัวอื่นแต่ละตัวด้วยความน่าจะเป็น 0.15 |
+| **Random search** | สุ่ม genome ใหม่แบบ uniform ในขอบเขตเดียวกันหลังสี่จุดเริ่มต้น |
+| **Coordinate local search** | เปลี่ยนทีละพารามิเตอร์จาก incumbent ลองทิศบวกและลบ เก็บผลที่ fitness ดีขึ้น เริ่ม step ที่ 1 แล้วลดครึ่งเมื่อวนครบพารามิเตอร์ด้วย step ต่ำสุด 0.125 |
+
+Genome มีสิบค่าในช่วง −2 ถึง 2 ได้แก่ cohort offsets สามค่า context weights สามค่า cohort-specific entropy weights สามค่า และ threshold หนึ่งค่า ค่า pacing คงที่ที่ 2 ทุกวิธีลดค่าเฉลี่ยของ cohort loss และ system loss จาก rollout เต็ม ใช้สี่ genome เริ่มต้นและ rollout seeds ร่วมกันต่อ search seed ส่วน uniform, fixed cohort และ entropy เป็นกฎจัดสรรสายเรียก LLM ที่ใช้เปรียบเทียบกับ policy ที่ค้นได้ [โค้ด genome และ router](../backend/policies.py) · [โค้ด optimizer](../backend/search.py)
+
 ## งานก่อนหน้าวัดอะไร
 
 | งาน | วิธีวัด | สิ่งที่นำมาใช้ |
@@ -57,6 +67,17 @@ flowchart TD
 | HiSim | ระดับ micro ใช้ผล alignment ของ stance, content และ action เช่น F1 และ MAE ระดับ macro วัด attitude bias, diversity error, DTW และ Pearson correlation ของ time series | วัด micro กับ macro แยกกันและคง event clock เดียวกัน สำหรับวัน T+1 การเลื่อน peak ไปหลายชั่วโมงเป็น error ที่ควรวัดตรง ๆ [HiSim §4.2 และ §5](https://arxiv.org/html/2402.16333#S5) |
 | Robles et al. | เปรียบเทียบ metaheuristics หลายตัวสำหรับ calibrate แบบจำลอง word-of-mouth หลาย problem instances จากเป้าประวัติศาสตร์ | ให้ทุก optimizer ค้นใน genome space และโจทย์ calibration เดียวกัน แยกผลบน development ออกจาก generalization [Paper](https://doi.org/10.18564/jasss.4606) |
 | Hansen et al. / COCO | วัด anytime performance ด้วยคุณภาพตาม budget และจำนวน objective evaluations เพื่อถึง target | ใช้ best-so-far ต่อจำนวน evaluations กับ actual inference spend และให้ target เป็นค่าที่กำหนดจาก pilot ล่วงหน้า [IEEE TEVC](https://doi.org/10.1109/TEVC.2022.3210897) |
+
+### ตัวอย่างจาก GECCO 2026
+
+ทั้งสี่เรื่องอยู่ในรายชื่อ accepted full papers และข้อสรุปด้านวิธีทดลองด้านล่างมาจากต้นฉบับที่ผู้เขียนเผยแพร่ [Accepted papers](https://gecco-2026.sigevo.org/Accepted%2BPapers)
+
+| งาน | หลักฐานในงาน | สิ่งที่จะใช้กับ DEEDY |
+| --- | --- | --- |
+| **Chaturvedi et al. · Complex Systems** | วิวัฒน์ recurrent controller ของ forager ด้วย CMA-ES จากนั้นปิดการรับรู้ agent อื่นภายใต้เงื่อนไขเริ่มต้นเดียวกัน และวัด mean nearest-neighbor distance ตามเวลา งานยังทดลองตรึง internal state ในการทดลองย่อย | รัน GA router และ uniform ที่ freeze แล้วใน feed ปกติและ feed delay เท่ากัน วัดความต่างของ routing gain และนับโอกาสเห็น reply target เพื่ออธิบายผลของการเปลี่ยน visibility ภายใน simulator [Paper §3–4](https://arxiv.org/html/2510.18886v2#S3) · [Proceedings](https://doi.org/10.1145/3795095.3805114) |
+| **Ye et al., Block-Bench · Benchmarking** | วัด best-so-far และจำนวน function evaluations บนโจทย์ที่ควบคุมโครงสร้างได้ อันดับวิธีค้นหาเปลี่ยนเมื่อเปลี่ยน interaction ระหว่างบล็อก | ทำ fixture เพิ่มที่รู้ล่วงหน้าว่าการเรียก LLM ตรง cohort หรือเวลาใดมีผลกับ thread แล้วตรวจ fitness และ routing ที่เกิดจริง รายงานผลราย event และ spread ข้าม search seeds เมื่อรันข้อมูลจริง [Paper §4.1](https://arxiv.org/html/2604.06973v1#S4.SS1) · [Proceedings](https://doi.org/10.1145/3795095.3805071) |
+| **Bouzidi et al., SONATA · Evolutionary Machine Learning** | เทียบกับ NSGA-II พื้นฐานโดยใช้วิธีตั้งประชากร การประเมิน fitness การเก็บ elite และงบค้นหาเดียวกัน พร้อมรายงานผลแยกตาม search space | คง genome space และงบประเมินเดียวกันสำหรับ GA, random และ coordinate search รวมค่า reevaluation ของ checkpoint หากต้องการอ้างว่าการผสม parent ให้ประโยชน์ ให้เปรียบเทียบกับ GA แบบ mutation-only ที่คง population และงบเท่ากัน [Preprint §VI](https://arxiv.org/html/2402.13204v1#S6) · [Proceedings](https://doi.org/10.1145/3795095.3805189) |
+| **Da Ros et al. · Benchmarking and Reproducibility** | ใช้ checklist ตรวจว่ารายงานวิธีทดลอง ผล และ artifact ของงาน GECCO ชัดพอให้ทำซ้ำหรือไม่ รวมถึงทดลองรัน artifact ที่เข้าถึงได้ | เตรียม config, seeds, model/provider, ledger และคำสั่งตรวจผลจาก trace ที่บันทึกไว้ ให้ replay ตัวอย่างได้โดยไม่ใช้ API key พร้อมระบุชุดข้อมูลและสิทธิ์ที่ต้องใช้สำหรับทำซ้ำผลหลัก [Paper §5.4](https://arxiv.org/html/2602.07059v1#S5.SS4) · [Proceedings](https://doi.org/10.1145/3795095.3805069) |
 
 ## Evaluation ที่ใส่ในร่าง
 
@@ -83,4 +104,12 @@ flowchart TD
 
 ฟิลด์ขั้นต่ำต่อข้อความคือ source platform, event และ seed ID, message ID, เวลาที่โพสต์, parent ID, stable pseudonymous author key, text และ language flag วัด coverage ของเวลาที่อ่านได้, parent ที่ resolve ได้, ตัวตนที่โยงกับ lookback ได้ และจำนวนเหตุการณ์ที่มีทั้งวัน 1 กับวัน 2 ยืนยันเกณฑ์ด้วย metadata ก่อนล็อกผล ห้ามใช้ผู้ร่วมวงที่เพิ่งปรากฏในวันทดสอบมาสร้าง roster ย้อนหลัง
 
-เริ่มจาก data audit และ replay test บน fixture ที่รู้ผล แล้วรัน ABM-only กับ uniform เพื่อดูความแปรปรวนและต้นทุนจริง จากนั้นกำหนด K, จำนวน events/seeds และ search budget จาก pilot ฝั่ง development ก่อนรัน GA และ baselines ปัจจุบันยังไม่มี trace อังกฤษที่ผ่าน audit หรือผล simulation ในร่างนี้
+## สถานะการทดลองและหลักฐานที่ยังขาด
+
+**ทดสอบแล้ว** ผ่าน unit tests ทั้งเจ็ดและ replay 254 rollouts บน fixture X และ Facebook แบบ offline ส่วน live smoke test ใช้ X สังเคราะห์ มี calibration, selection และ holdout อย่างละหนึ่งเหตุการณ์ Replay ครบ 67 rollouts ใช้ OpenRouter 62 calls ตามแผนโดยไม่มี fallback และมีค่าใช้จ่ายรายงานรวม 0.0101196 USD โมเดลตอบ reply 61 ครั้งและ comment หนึ่งครั้ง มี 12 calls ที่เข้าเงื่อนไข forced by the remaining quota การเทียบ optimizer ในรอบนี้มีห้า evaluations ต่อวิธี ซึ่งสี่ evaluations แรกมาจาก initialization เดียวกัน และมี search seed เดียว ตัวเลขชุดนี้ตรวจการทำงานของ pipeline เท่านั้น [คำสั่งรันและ replay](README.md)
+
+1. **Development pilot บนข้อมูลจริง** ใช้ trace ที่ได้รับอนุญาต ตรวจเวลาสองวัน parent edges, pseudonymous actor keys, pre-event lookback และสิทธิ์ส่งข้อความให้ inference endpoint กำหนดขั้นต่ำของจำนวน observed reply, subtree และผู้เขียนต่อ cohort จากข้อมูล development พร้อมบันทึกเหตุการณ์ที่ตัดออก ตัวตรวจ input ปัจจุบันมีเกณฑ์พื้นฐานสำหรับ smoke test ส่วนเกณฑ์ eligibility เพื่อการวิจัยยังต้องกำหนดจาก pilot [ตัวตรวจข้อมูล](../backend/experiment.py)
+2. **ตรวจตัววัดก่อน search เต็มรูปแบบ** ให้ผู้ประเมินสองคนอ่านข้อความกับ immediate parent แบบ blind ใช้ sample provenance ที่ผู้ประเมินไม่เห็น เพื่อรายงาน agreement และความคลาดเคลื่อนของ lexical classifier แยก observed, ABM และ LLM รวมทั้งแพลตฟอร์มและ cohort ที่มีตัวอย่างพอ เครื่องมือปัจจุบันคำนวณ agreement รวมและยังไม่ออกรายงานแยกรายแหล่ง หาก classifier มีความคลาดเคลื่อนต่างกันมาก ให้ปรับวิธี coding บน development ก่อน freeze [โค้ด scoring และ human audit](../backend/metrics.py)
+3. **วัดความยากของการค้นหา** รัน ABM และ uniform เพื่อดูต้นทุนและความแปรปรวน แล้วประเมิน genome เดิมซ้ำเพื่อแยกความแปรปรวนจาก simulator กับการตอบของ LLM ตรวจสัดส่วน forced calls และจำนวน genome ต่างกันที่เลือก slot ชุดเดียวกันใน panel เดียว ก่อนล็อก K/N และจำนวน evaluations ระดับ budget ที่ต่างกันอาจสร้างโจทย์ค้นหาคนละแบบ
+4. **ล็อก holdout และเกณฑ์ตีความ** เลือกจำนวน independent events จากความแปรปรวนราย event ใน pilot และกำหนด minimum meaningful gain ของทั้งสอง endpoint ล่วงหน้า ใช้หลาย rollout seeds ต่อ event และหลาย search seeds ต่อ optimizer รายงานว่า GA ถึง target ด้วย evaluations หรือต้นทุนเท่าไร และวัดคุณภาพของ policy ที่ freeze แล้วบนเหตุการณ์ใหม่ ต่อให้ routing ดีขึ้น ข้ออ้างว่า GA เพิ่มคุณค่าต้องมีหลักฐานแยกเมื่อเทียบกับ search controls
+5. **เตรียมผลหลักสำหรับ Complex Systems** แสดงผล cohort และ macro คู่กัน รวม count errors และผลราย platform เพิ่มรูปที่วัดผลต่างของ routing gain ระหว่าง normal กับ delayed feed พร้อมสรุป slots ที่มี reply target, การกระจาย calls และ forced calls ส่วน conditioning และ budget sweep เป็นผลรอง ค่าเหล่านี้ตอบว่าการจัดสรร inference เปลี่ยน dynamics ใน simulator อย่างไร

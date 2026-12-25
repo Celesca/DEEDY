@@ -1,0 +1,90 @@
+{"description": "Fictional fixture for software verification", "events": [
+    {"platform": "x", "event_id": "library-hours", "anchor": 1700000000, "split": "calibration", "seeds": [{"id": "library-hours-launch", "at": 1700000000, "actor_key": "source", "text": "The library plans to open earlier on Saturdays.", "language": "en"}], "history": [{"actor_key": "low", "at": 1699992800}, {"actor_key": "high", "at": 1699996400, "count": 5}],
+     "messages": [
+       {"id": "day1-1", "conversation_id": "library-hours-launch", "created_at": 1700000000, "lang": "en", "actor_key": "low", "text": "That sounds helpful for the neighborhood.", "referenced_tweets": [{"type": "replied_to", "id": "library-hours-launch"}]},
+       {"id": "day1-2", "conversation_id": "library-hours-launch", "created_at": 1700018000, "lang": "en", "actor_key": "high", "text": "Where can I find more details?", "referenced_tweets": [{"type": "replied_to", "id": "day1-1"}]},
+       {"id": "day1-3", "conversation_id": "library-hours-launch", "created_at": 1700036000, "lang": "en", "actor_key": "new", "text": "I oppose this change.", "referenced_tweets": [{"type": "replied_to", "id": "library-hours-launch"}]},
+       {"id": "day1-4", "conversation_id": "library-hours-launch", "created_at": 1700054000, "lang": "en", "actor_key": "low", "text": "I saw the notice this morning.", "referenced_tweets": [{"type": "replied_to", "id": "day1-1"}]},
+       {"id": "day2-1", "conversation_id": "library-hours-launch", "created_at": 1700086400, "lang": "en", "actor_key": "high", "text": "I agree with the idea.", "referenced_tweets": [{"type": "replied_to", "id": "library-hours-launch"}]},
+       {"id": "day2-2", "conversation_id": "library-hours-launch", "created_at": 1700104400, "lang": "en", "actor_key": "new", "text": "Will there be an update next week?", "referenced_tweets": [{"type": "replied_to", "id": "day2-1"}]},
+       {"id": "day2-3", "conversation_id": "library-hours-launch", "created_at": 1700122400, "lang": "en", "actor_key": "low", "text": "That seems unfair to some people.", "referenced_tweets": [{"type": "replied_to", "id": "library-hours-launch"}]},
+       {"id": "day2-4", "conversation_id": "library-hours-launch", "created_at": 1700140400, "lang": "en", "actor_key": "high", "text": "There was a similar change last year.", "referenced_tweets": [{"type": "replied_to", "id": "day1-1"}]}
+     ]},
+    {"platform": "facebook", "event_id": "library-hours", "anchor": 1700000000, "split": "calibration", "seeds": [{"id": "library-hours-launch", "at": 1700000000, "actor_key": "source", "text": "The library plans to open earlier on Saturdays.", "language": "en"}], "history": [{"actor_key": "low", "at": 1699992800}, {"actor_key": "high", "at": 1699996400, "count": 5}],
+     "messages": [
+       {"id": "day1-1", "post_id": "library-hours-launch", "created_time": 1700003600, "language": "en", "actor_key": "low", "message": "That sounds helpful for the neighborhood."},
+       {"id": "day1-2", "post_id": "library-hours-launch", "created_time": 1700021600, "language": "en", "actor_key": "high", "message": "Where can I find more details?", "parent": {"id": "day1-1"}},
+       {"id": "day1-3", "post_id": "library-hours-launch", "created_time": 1700039600, "language": "en", "actor_key": "new", "message": "I oppose this change."},
+       {"id": "day1-4", "post_id": "library-hours-launch", "created_time": 1700057600, "language": "en", "actor_key": "low", "message": "I saw the notice this morning.", "parent": {"id": "day1-1"}},
+       {"id": "day2-1", "post_id": "library-hours-launch", "created_time": 1700090000, "language": "en", "actor_key": "high", "message": "I agree with the idea."},
+       {"id": "day2-2", "post_id": "library-hours-launch", "created_time": 1700108000, "language": "en", "actor_key": "new", "message": "Will there be an update next week?", "parent": {"id": "day2-1"}},
+       {"id": "day2-3", "post_id": "library-hours-launch", "created_time": 1700126000, "language": "en", "actor_key": "low", "message": "That seems unfair to some people."},
+       {"id": "day2-4", "post_id": "library-hours-launch", "created_time": 1700144000, "language": "en", "actor_key": "high", "message": "There was a similar change last year.", "parent": {"id": "day1-1"}}
+     ]},
+    {"platform": "x", "event_id": "park-map", "anchor": 1700345600, "split": "selection", "seeds": [{"id": "park-map-launch", "at": 1700345600, "actor_key": "source", "text": "A new walking map is available for the city park.", "language": "en"}], "history": [{"actor_key": "low", "at": 1700338400}, {"actor_key": "high", "at": 1700342000, "count": 5}],
+     "messages": [
+       {"id": "day1-1", "conversation_id": "park-map-launch", "created_at": 1700349200, "lang": "en", "actor_key": "low", "text": "Where can I find more details?", "referenced_tweets": [{"type": "replied_to", "id": "park-map-launch"}]},
+       {"id": "day1-2", "conversation_id": "park-map-launch", "created_at": 1700367200, "lang": "en", "actor_key": "high", "text": "I oppose this change.", "referenced_tweets": [{"type": "replied_to", "id": "day1-1"}]},
+       {"id": "day1-3", "conversation_id": "park-map-launch", "created_at": 1700385200, "lang": "en", "actor_key": "new", "text": "I saw the notice this morning.", "referenced_tweets": [{"type": "replied_to", "id": "park-map-launch"}]},
+       {"id": "day1-4", "conversation_id": "park-map-launch", "created_at": 1700403200, "lang": "en", "actor_key": "low", "text": "I agree with the idea.", "referenced_tweets": [{"type": "replied_to", "id": "day1-1"}]},
+       {"id": "day2-1", "conversation_id": "park-map-launch", "created_at": 1700435600, "lang": "en", "actor_key": "high", "text": "Will there be an update next week?", "referenced_tweets": [{"type": "replied_to", "id": "park-map-launch"}]},
+       {"id": "day2-2", "conversation_id": "park-map-launch", "created_at": 1700453600, "lang": "en", "actor_key": "new", "text": "That seems unfair to some people.", "referenced_tweets": [{"type": "replied_to", "id": "day2-1"}]},
+       {"id": "day2-3", "conversation_id": "park-map-launch", "created_at": 1700471600, "lang": "en", "actor_key": "low", "text": "There was a similar change last year.", "referenced_tweets": [{"type": "replied_to", "id": "park-map-launch"}]},
+       {"id": "day2-4", "conversation_id": "park-map-launch", "created_at": 1700489600, "lang": "en", "actor_key": "high", "text": "That sounds helpful for the neighborhood.", "referenced_tweets": [{"type": "replied_to", "id": "day1-1"}]}
+     ]},
+    {"platform": "facebook", "event_id": "park-map", "anchor": 1700345600, "split": "selection", "seeds": [{"id": "park-map-launch", "at": 1700345600, "actor_key": "source", "text": "A new walking map is available for the city park.", "language": "en"}], "history": [{"actor_key": "low", "at": 1700338400}, {"actor_key": "high", "at": 1700342000, "count": 5}],
+     "messages": [
+       {"id": "day1-1", "post_id": "park-map-launch", "created_time": 1700352800, "language": "en", "actor_key": "low", "message": "Where can I find more details?"},
+       {"id": "day1-2", "post_id": "park-map-launch", "created_time": 1700370800, "language": "en", "actor_key": "high", "message": "I oppose this change.", "parent": {"id": "day1-1"}},
+       {"id": "day1-3", "post_id": "park-map-launch", "created_time": 1700388800, "language": "en", "actor_key": "new", "message": "I saw the notice this morning."},
+       {"id": "day1-4", "post_id": "park-map-launch", "created_time": 1700406800, "language": "en", "actor_key": "low", "message": "I agree with the idea.", "parent": {"id": "day1-1"}},
+       {"id": "day2-1", "post_id": "park-map-launch", "created_time": 1700439200, "language": "en", "actor_key": "high", "message": "Will there be an update next week?"},
+       {"id": "day2-2", "post_id": "park-map-launch", "created_time": 1700457200, "language": "en", "actor_key": "new", "message": "That seems unfair to some people.", "parent": {"id": "day2-1"}},
+       {"id": "day2-3", "post_id": "park-map-launch", "created_time": 1700475200, "language": "en", "actor_key": "low", "message": "There was a similar change last year."},
+       {"id": "day2-4", "post_id": "park-map-launch", "created_time": 1700493200, "language": "en", "actor_key": "high", "message": "That sounds helpful for the neighborhood.", "parent": {"id": "day1-1"}}
+     ]},
+    {"platform": "x", "event_id": "market-stalls", "anchor": 1700691200, "split": "test", "seeds": [{"id": "market-stalls-launch", "at": 1700691200, "actor_key": "source", "text": "The neighborhood market will trial more outdoor stalls.", "language": "en"}], "history": [{"actor_key": "low", "at": 1700684000}, {"actor_key": "high", "at": 1700687600, "count": 5}],
+     "messages": [
+       {"id": "day1-1", "conversation_id": "market-stalls-launch", "created_at": 1700698400, "lang": "en", "actor_key": "low", "text": "I oppose this change.", "referenced_tweets": [{"type": "replied_to", "id": "market-stalls-launch"}]},
+       {"id": "day1-2", "conversation_id": "market-stalls-launch", "created_at": 1700716400, "lang": "en", "actor_key": "high", "text": "I saw the notice this morning.", "referenced_tweets": [{"type": "replied_to", "id": "day1-1"}]},
+       {"id": "day1-3", "conversation_id": "market-stalls-launch", "created_at": 1700734400, "lang": "en", "actor_key": "new", "text": "I agree with the idea.", "referenced_tweets": [{"type": "replied_to", "id": "market-stalls-launch"}]},
+       {"id": "day1-4", "conversation_id": "market-stalls-launch", "created_at": 1700752400, "lang": "en", "actor_key": "low", "text": "Will there be an update next week?", "referenced_tweets": [{"type": "replied_to", "id": "day1-1"}]},
+       {"id": "day2-1", "conversation_id": "market-stalls-launch", "created_at": 1700784800, "lang": "en", "actor_key": "high", "text": "That seems unfair to some people.", "referenced_tweets": [{"type": "replied_to", "id": "market-stalls-launch"}]},
+       {"id": "day2-2", "conversation_id": "market-stalls-launch", "created_at": 1700802800, "lang": "en", "actor_key": "new", "text": "There was a similar change last year.", "referenced_tweets": [{"type": "replied_to", "id": "day2-1"}]},
+       {"id": "day2-3", "conversation_id": "market-stalls-launch", "created_at": 1700820800, "lang": "en", "actor_key": "low", "text": "That sounds helpful for the neighborhood.", "referenced_tweets": [{"type": "replied_to", "id": "market-stalls-launch"}]},
+       {"id": "day2-4", "conversation_id": "market-stalls-launch", "created_at": 1700838800, "lang": "en", "actor_key": "high", "text": "Where can I find more details?", "referenced_tweets": [{"type": "replied_to", "id": "day1-1"}]}
+     ]},
+    {"platform": "facebook", "event_id": "market-stalls", "anchor": 1700691200, "split": "test", "seeds": [{"id": "market-stalls-launch", "at": 1700691200, "actor_key": "source", "text": "The neighborhood market will trial more outdoor stalls.", "language": "en"}], "history": [{"actor_key": "low", "at": 1700684000}, {"actor_key": "high", "at": 1700687600, "count": 5}],
+     "messages": [
+       {"id": "day1-1", "post_id": "market-stalls-launch", "created_time": 1700702000, "language": "en", "actor_key": "low", "message": "I oppose this change."},
+       {"id": "day1-2", "post_id": "market-stalls-launch", "created_time": 1700720000, "language": "en", "actor_key": "high", "message": "I saw the notice this morning.", "parent": {"id": "day1-1"}},
+       {"id": "day1-3", "post_id": "market-stalls-launch", "created_time": 1700738000, "language": "en", "actor_key": "new", "message": "I agree with the idea."},
+       {"id": "day1-4", "post_id": "market-stalls-launch", "created_time": 1700756000, "language": "en", "actor_key": "low", "message": "Will there be an update next week?", "parent": {"id": "day1-1"}},
+       {"id": "day2-1", "post_id": "market-stalls-launch", "created_time": 1700788400, "language": "en", "actor_key": "high", "message": "That seems unfair to some people."},
+       {"id": "day2-2", "post_id": "market-stalls-launch", "created_time": 1700806400, "language": "en", "actor_key": "new", "message": "There was a similar change last year.", "parent": {"id": "day2-1"}},
+       {"id": "day2-3", "post_id": "market-stalls-launch", "created_time": 1700824400, "language": "en", "actor_key": "low", "message": "That sounds helpful for the neighborhood."},
+       {"id": "day2-4", "post_id": "market-stalls-launch", "created_time": 1700842400, "language": "en", "actor_key": "high", "message": "Where can I find more details?", "parent": {"id": "day1-1"}}
+     ]},
+    {"platform": "x", "event_id": "bus-shelters", "anchor": 1701036800, "split": "test", "seeds": [{"id": "bus-shelters-launch", "at": 1701036800, "actor_key": "source", "text": "The city has installed new shelters on Route 6.", "language": "en"}], "history": [{"actor_key": "low", "at": 1701029600}, {"actor_key": "high", "at": 1701033200, "count": 5}],
+     "messages": [
+       {"id": "day1-1", "conversation_id": "bus-shelters-launch", "created_at": 1701047600, "lang": "en", "actor_key": "low", "text": "I saw the notice this morning.", "referenced_tweets": [{"type": "replied_to", "id": "bus-shelters-launch"}]},
+       {"id": "day1-2", "conversation_id": "bus-shelters-launch", "created_at": 1701065600, "lang": "en", "actor_key": "high", "text": "I agree with the idea.", "referenced_tweets": [{"type": "replied_to", "id": "day1-1"}]},
+       {"id": "day1-3", "conversation_id": "bus-shelters-launch", "created_at": 1701083600, "lang": "en", "actor_key": "new", "text": "Will there be an update next week?", "referenced_tweets": [{"type": "replied_to", "id": "bus-shelters-launch"}]},
+       {"id": "day1-4", "conversation_id": "bus-shelters-launch", "created_at": 1701101600, "lang": "en", "actor_key": "low", "text": "That seems unfair to some people.", "referenced_tweets": [{"type": "replied_to", "id": "day1-1"}]},
+       {"id": "day2-1", "conversation_id": "bus-shelters-launch", "created_at": 1701134000, "lang": "en", "actor_key": "high", "text": "There was a similar change last year.", "referenced_tweets": [{"type": "replied_to", "id": "bus-shelters-launch"}]},
+       {"id": "day2-2", "conversation_id": "bus-shelters-launch", "created_at": 1701152000, "lang": "en", "actor_key": "new", "text": "That sounds helpful for the neighborhood.", "referenced_tweets": [{"type": "replied_to", "id": "day2-1"}]},
+       {"id": "day2-3", "conversation_id": "bus-shelters-launch", "created_at": 1701170000, "lang": "en", "actor_key": "low", "text": "Where can I find more details?", "referenced_tweets": [{"type": "replied_to", "id": "bus-shelters-launch"}]},
+       {"id": "day2-4", "conversation_id": "bus-shelters-launch", "created_at": 1701188000, "lang": "en", "actor_key": "high", "text": "I oppose this change.", "referenced_tweets": [{"type": "replied_to", "id": "day1-1"}]}
+     ]},
+    {"platform": "facebook", "event_id": "bus-shelters", "anchor": 1701036800, "split": "test", "seeds": [{"id": "bus-shelters-launch", "at": 1701036800, "actor_key": "source", "text": "The city has installed new shelters on Route 6.", "language": "en"}], "history": [{"actor_key": "low", "at": 1701029600}, {"actor_key": "high", "at": 1701033200, "count": 5}],
+     "messages": [
+       {"id": "day1-1", "post_id": "bus-shelters-launch", "created_time": 1701051200, "language": "en", "actor_key": "low", "message": "I saw the notice this morning."},
+       {"id": "day1-2", "post_id": "bus-shelters-launch", "created_time": 1701069200, "language": "en", "actor_key": "high", "message": "I agree with the idea.", "parent": {"id": "day1-1"}},
+       {"id": "day1-3", "post_id": "bus-shelters-launch", "created_time": 1701087200, "language": "en", "actor_key": "new", "message": "Will there be an update next week?"},
+       {"id": "day1-4", "post_id": "bus-shelters-launch", "created_time": 1701105200, "language": "en", "actor_key": "low", "message": "That seems unfair to some people.", "parent": {"id": "day1-1"}},
+       {"id": "day2-1", "post_id": "bus-shelters-launch", "created_time": 1701137600, "language": "en", "actor_key": "high", "message": "There was a similar change last year."},
+       {"id": "day2-2", "post_id": "bus-shelters-launch", "created_time": 1701155600, "language": "en", "actor_key": "new", "message": "That sounds helpful for the neighborhood.", "parent": {"id": "day2-1"}},
+       {"id": "day2-3", "post_id": "bus-shelters-launch", "created_time": 1701173600, "language": "en", "actor_key": "low", "message": "Where can I find more details?"},
+       {"id": "day2-4", "post_id": "bus-shelters-launch", "created_time": 1701191600, "language": "en", "actor_key": "high", "message": "I oppose this change.", "parent": {"id": "day1-1"}}
+     ]}
+]}
