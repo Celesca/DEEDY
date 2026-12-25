@@ -6,8 +6,11 @@ import unittest
 from urllib.error import HTTPError
 
 from backend.data import COHORTS, DAY, Message, load_event, load_events
+from backend.diagnostics import SupportSettings, observed_support, repeatability
 from backend.experiment import StudySettings, partitions, planned_study_calls, run_study
-from backend.metrics import MetricSettings, author_distribution, jsd, reply_wasserstein, subtrees
+from backend.metrics import (
+    MetricSettings, audit_coded_sample, author_distribution, blinded_sample, jsd, reply_wasserstein, subtrees,
+)
 from backend.openrouter import Completion, ModelSettings, OpenRouter, Usage
 from backend.policies import Action, Calibration, GENES, Router, Slot
 from backend.simulation import SimulationSettings, replay, rollout
@@ -74,6 +77,16 @@ class ProtocolTests(unittest.TestCase):
                                for index in range(9))
                 self.assertEqual((achieved, router.remaining), (calls, 0), (kind, calls))
 
+    def test_support_counts_reply_roots_cohorts_and_independent_events(self):
+        limits = SupportSettings(min_replies=2, min_roots=2, min_cohorts=3, min_test_events=2)
+        self.assertTrue(observed_support(self.event, 3, 1, limits)["eligible"])
+        self.assertFalse(observed_support(self.event, 3, 2, limits)["eligible"])
+        self.assertEqual(len(partitions(self.events, MetricSettings(), study=True, support=limits)["test"]), 4)
+        with self.assertRaisesRegex(ValueError, "2 independent events; minimum is 3"):
+            partitions(self.events, MetricSettings(), study=True, support=SupportSettings(min_test_events=3))
+        with self.assertRaisesRegex(ValueError, "day_2_roots"):
+            partitions(self.events, MetricSettings(), study=False, support=SupportSettings(min_roots=3))
+
     def test_feedback_replay_and_conditioned_prompt_do_not_import_observed_posts(self):
         llm = FakeModel()
         settings = SimulationSettings(slots=3)
@@ -108,6 +121,57 @@ class ProtocolTests(unittest.TestCase):
                 self.assertTrue(checked["complete"])
                 self.assertEqual(checked["decisions"], 6)
                 self.assertEqual([Message(**row) for row in checked["public"]], list(result.public))
+                self.assertEqual(checked["routing"], result.routing)
+
+    def test_one_informative_call_changes_reply_chain_and_coding_keeps_source_private(self):
+        class ScriptedCalibration:
+            max_text = 280
+
+            def schedule(self, event, day, n, seed):
+                return tuple(Slot(event.anchor + (day - 1) * DAY + offset, f"sim:{cohort}", cohort)
+                             for offset, cohort in enumerate(("high", "low", "no_history")))
+
+            def distribution(self, platform, day, cohort, seeds, recent, directed_count):
+                return (0, 0, 1) if recent else (1, 0, 0)
+
+            def act(self, platform, cohort, probabilities, seeds, recent, rng):
+                return Action("reply", recent[0].id, "I agree.") if recent else Action()
+
+        class ScriptedModel(FakeModel):
+            def decide(self, event, slot, seeds, recent, directed, context, max_text):
+                action = Action("comment", seeds[0].id, "What do you think?") if slot.cohort == "high" else Action()
+                return Completion(action, Usage(50, 10, 0.00001))
+
+        def run(store, biases, delay=0):
+            return rollout(self.event, ScriptedCalibration(), SimulationSettings(slots=3), store, seed=1,
+                           kind="evolved", genome=(*biases, *([0.0] * 7)), calls=1,
+                           delay=delay, llm=ScriptedModel())
+
+        with TraceStore(":memory:") as store:
+            early = run(store, (-2, -2, 2))
+            late = run(store, (2, -2, -2))
+            delayed = run(store, (-2, -2, 2), delay=5)
+            self.assertEqual([row.parent for row in early.public[1:]], [row.id for row in early.public[:-1]])
+            self.assertEqual(len(early.public), 3)
+            self.assertEqual(len(late.public), 0)
+            self.assertEqual(len(delayed.public), 1)
+            self.assertEqual(early.routing["call_slots"], [0])
+            self.assertEqual(early.routing["day_2_slots_with_reply_target"], 2)
+            self.assertEqual(late.routing["call_slots"], [2])
+            self.assertEqual(late.routing["forced_calls"], 1)
+            self.assertEqual(delayed.routing["day_2_slots_with_reply_target"], 0)
+            replayed = replay(store, early.id, include_message_provenance=True)
+
+        items, provenance = blinded_sample([self.event], [replayed], 3, 4, balance_sources=True)
+        self.assertTrue(all("source" not in item for item in items))
+        for item in items:
+            item["coder_1"] = item["coder_2"] = "other"
+        result = audit_coded_sample(items[::-1], provenance)
+        self.assertEqual(set(result["by_source"]), {"observed", "abm", "llm"})
+        self.assertEqual(result["by_platform"][self.event.platform]["items"], 3)
+        items[0]["text"] += " Modified."
+        with self.assertRaisesRegex(ValueError, "differs from its provenance"):
+            audit_coded_sample(items, provenance)
 
     def test_invalid_output_spends_a_call_and_uses_the_matched_stochastic_action(self):
         with TraceStore(":memory:") as store:
@@ -153,7 +217,36 @@ class ProtocolTests(unittest.TestCase):
             self.assertEqual(starts, starts[:1] * 3)
             all_llm = next(row for row in report["budget_sweep"] if row["calls_per_rollout"] == 3)
             self.assertEqual(all_llm["usage"]["calls"], 3 * len(panels["selection"]))
+            self.assertEqual(all_llm["routing"]["forced_call_share"], 1.0)
+            for search_run in report["search_runs"]:
+                self.assertGreaterEqual(search_run["allocation_diversity"]["distinct_call_patterns"], 1)
             self.assertEqual(sum(value["calls"] for value in report["costs"].values()), len(llm.contexts))
+
+    def test_repeatability_compares_fixed_seeds_and_reports_between_seed_spread(self):
+        def panel(first, second):
+            return {"candidate": "uniform", "calls_per_rollout": 1, "rows": [
+                {"platform": "x", "event_id": "topic", "seed": seed, "fitness": value,
+                 "group_loss": value, "system_loss": value}
+                for seed, value in ((1, first), (2, second))
+            ]}
+
+        output, = repeatability([panel(0.0, 0.5), panel(0.0, 1.0)])
+        scores = output["traces"][0]["scores"]["fitness"]
+        self.assertEqual(scores["mean"], 0.375)
+        self.assertEqual(scores["within_seed_sd"][1], 0)
+        self.assertGreater(scores["within_seed_sd"][2], 0)
+        self.assertGreater(scores["between_seed_means_sd"], 0)
+
+    def test_optional_budget_sweep_has_a_zero_usage_ledger_when_skipped(self):
+        metrics = MetricSettings()
+        panels = partitions(self.events, metrics, study=True)
+        settings = StudySettings(0, 5, (17,), (41,), bootstrap_draws=2)
+        with TraceStore(":memory:") as store:
+            report = run_study(panels, self.calibration, SimulationSettings(slots=3), metrics,
+                               settings, store, None, (), lambda _: None)
+        self.assertEqual(sum(row["calls"] for row in report["costs"].values()), 0)
+        self.assertEqual(report["costs"]["budget_sweep"]["known_cost"], 0)
+        self.assertEqual(report["costs"]["budget_sweep"]["fallback_reasons"], {})
 
     def test_openrouter_request_contract_and_failed_call_cost(self):
         event = self.event

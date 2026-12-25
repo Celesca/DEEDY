@@ -49,7 +49,7 @@ You can also skip Facebook search and crawl one known post URL directly.
 From this folder:
 
 ```bash
-cd 1_data-prep/comments-query
+cd archive/1_data-prep/crawl4ai-comments-query
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip

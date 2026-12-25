@@ -16,9 +16,15 @@ python3 3_gecco/run.py study 3_gecco/fixtures/synthetic.json \
   --output 3_gecco/runs/offline-study --slots 8 --calls 0
 ```
 
-The pilot commands above make zero calls during the audit, one call during the matched ABM and uniform pilot, and zero calls during the full offline study. The fixture and zero-call study verify software behavior. Real inferences are needed to test routing, and approved empirical traces are needed to test the paper's claims.
+The audit and the full offline study make zero calls. The matched ABM and uniform pilot makes one call. The fixture verifies software behavior. Testing the paper's claims requires approved empirical traces and live inference.
 
-For an empirical study, replace the fixture with an approved export and set `--calls`, `--slots`, `--rollout-seeds`, `--search-seeds`, `--evaluations`, and the metric thresholds from pilot results before running the holdout. Use `--plan` with the study arguments to print the exact number of decision requests and estimated inference cost at the configured token and price caps. An optional `--sweep 0,2,4,8` evaluates extra call budgets on selection events when there are eight or more slots. Setting a sweep budget equal to the slot count runs the all-LLM arm. Run directories are created once per execution.
+## Prepare an empirical study
+
+1. Audit approved exports. Review observed day-2 replies, top-level comments, and distinct authors in each pre-event cohort alongside parent, timestamp, and history coverage. The shared `--min-roots`, `--min-replies`, `--min-authors`, and `--min-cohorts` options expose the eligibility decisions in `audit` and enforce the same rules in `pilot` and `study`. Save the audit and document any exclusions.
+2. Run a development pilot on the selection events. Use `--repeats` with fixed `--rollout-seeds` to measure score variation across repeated requests on the same schedule, and include multiple rollout seeds to measure spread across schedules. `--genomes` accepts a JSON object of named arrays of ten values in `[-2, 2]` and tests each genome at each positive pilot budget. The order is listed under `genome_fields` in `config.json`. Use `--plan` to inspect the call count before running.
+3. Use the pilot to set `--calls`, `--slots`, `--rollout-seeds`, `--search-seeds`, `--evaluations`, the metric thresholds, and `--min-test-events` for the study. Cross-platform traces with the same event ID count as one independent event. Complete the blinded coding audit before the primary comparison.
+
+An optional `--sweep 0,2,4,8` evaluates extra call budgets on selection events when there are eight or more slots. A budget equal to the slot count runs the all-LLM arm. Run directories are created once per execution.
 
 ## Local trace format
 
@@ -43,6 +49,7 @@ Use authorized English exports with the language field marked `en` or a variant 
 - An invalid output or failed OpenRouter request consumes its slot's call and falls back to the shared stochastic policy. Requests use a pinned model and provider, conservative UTF-8 prompt sizing with reserved chat overhead, a completion token limit, and provider price caps. The ledger reports the provider's actual usage when available and counts calls with missing usage separately.
 - The study compares genetic, random and coordinate search with shared initial candidates and matched candidate and rollout budgets. It records checkpoint reevaluations on the selection split, then writes `frozen.json` before scoring the holdout. A study also evaluates fixed cohort, entropy, uniform, group-only, and context-only routing.
 - `report.json` contains author-weighted cohort JSD, subtree JSD, hourly reply Wasserstein distance, count errors, per-event and platform-stratified paired effects, search records, and separate discovery and deployment usage totals. The pilot reaction codebook uses English question, opposition, and support cues with an “other” category. Human agreement should be measured on the study's data before interpreting the cohort metric.
+- Each panel reports how often a visible reply target was available, calls and opportunities by cohort and hour, and the share of calls required by the remaining quota. The search report counts distinct call allocations across candidates on the same calibration panel. These summaries describe the tested schedules.
 
 Each scored rollout in the report has a `rollout_id`. Replay checks its recorded schedule, routing decisions, visibility, and action validity against the SQLite ledger. It reconstructs the public timeline without further API calls.
 
@@ -50,13 +57,17 @@ Each scored rollout in the report has a `rollout_id`. Replay checks its recorded
 python3 3_gecco/run.py replay 3_gecco/runs/pilot/trace.sqlite ROLLOUT_ID
 ```
 
-Use scored rollout IDs to generate a blinded sample. Have two coders independently label each target and then assemble their labels under `coder_1` and `coder_2` using `support`, `opposition`, `question`, or `other`. The audit reports raw agreement, Cohen's kappa, and agreement with the pilot codebook.
+Use scored rollout IDs to generate a blinded sample with each message and its immediate parent. Give coders the sample and keep the provenance file separate. Have two coders independently label each target, then assemble their labels under `coder_1` and `coder_2` using `support`, `opposition`, `question`, or `other`. The audit reports raw agreement, Cohen's kappa, and agreement with the pilot codebook overall and by source, platform, and cohort.
 
 ```sh
 python3 3_gecco/run.py coding-sample 3_gecco/fixtures/synthetic.json \
-  3_gecco/runs/pilot/trace.sqlite ROLLOUT_ID --size 4 > sample.json
-python3 3_gecco/run.py coding-audit sample.json
+  3_gecco/runs/pilot/trace.sqlite ROLLOUT_ID --size 4 \
+  --provenance 3_gecco/runs/pilot/sample-provenance.json > 3_gecco/runs/pilot/sample.json
+python3 3_gecco/run.py coding-audit 3_gecco/runs/pilot/sample.json \
+  --provenance 3_gecco/runs/pilot/sample-provenance.json
 ```
+
+With enough messages from every source, use `--balance-sources` and a sample size divisible by three to sample equally from observed, ABM, and LLM messages. Messages produced by the ABM after an LLM fallback count as ABM messages.
 
 Matplotlib is optional for plotting the search traces.
 

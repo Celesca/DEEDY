@@ -1,6 +1,6 @@
 """Compare observed reply trees with the simulated cascades of Experiment 4.
 
-Observed input is the JSONL written by 1_data-prep/crawl4ai-comments-query
+Observed input is the JSONL written by archive/1_data-prep/crawl4ai-comments-query
 (facebook_comments.py or tiktok_comments.py): one row per comment with
 comment_id, parent_comment_id, and post_url. Each top-level comment is a root,
 matching the simulator, where each seeded agent roots a cascade. Metrics use

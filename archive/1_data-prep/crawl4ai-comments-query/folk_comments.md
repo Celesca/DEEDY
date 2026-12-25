@@ -9,7 +9,7 @@ Collected 128 visible comments/replies from seven news posts:
 | Nation STORY | 7 |
 
 
-Dataset: [parameter_news_facebook_comments.jsonl](/Users/celesca/Desktop/DEEDY/1_data-prep/comments-query/output/parameter_news_facebook_comments.jsonl)
+Dataset: [parameter_news_facebook_comments.jsonl](output/parameter_news_facebook_comments.jsonl)
 Validation confirmed:
 128 valid, unique records
 No PARAMETER official-page posts

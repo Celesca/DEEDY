@@ -5,7 +5,7 @@ and checked against that call's prompt_sha256, so the published text is
 provably the text that was sent. Judge prompts contain authentic comments,
 which are replaced by placeholders after verification.
 
-Usage (from MiroFish_App/): python -m experiments.dump_prompts --out ../docs/prompts.md
+Usage (from MiroFish_App/): python -m experiments.dump_prompts --out ../docs/part1/prompts.md
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from experiments import run_llm_exp45 as e45
 from experiments import run_llm_judge_exp45 as judge
 
 APP = Path(__file__).parents[1]
-DATA = APP.parent / "1_data-prep/apify/data"
+DATA = APP.parent / "archive/1_data-prep/apify/data"
 RESULTS = APP / "result_rerun"
 
 
@@ -34,7 +34,7 @@ def block(title: str, system: str, user: str, verified: bool) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--out", type=Path, default=APP.parent / "docs" / "prompts.md")
+    parser.add_argument("--out", type=Path, default=APP.parent / "docs" / "part1" / "prompts.md")
     args = parser.parse_args()
     sections, failures = [], 0
 

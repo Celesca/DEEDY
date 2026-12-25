@@ -5,9 +5,10 @@ from dataclasses import asdict, dataclass
 from math import ceil, isfinite
 from statistics import mean
 
+from .diagnostics import SupportSettings, allocation_diversity, observed_support, routing_totals
 from .metrics import paired_bootstrap, platform_mean, score
 from .search import OPTIMIZERS, search, summarize_search
-from .simulation import rollout
+from .simulation import rollout, summarize_usage
 
 
 BASELINES = ("uniform", "fixed", "entropy")
@@ -43,7 +44,7 @@ class StudySettings:
             raise ValueError("target, margins and tolerances must be finite and nonnegative")
 
 
-def partitions(events, metrics, *, study):
+def partitions(events, metrics, *, study, support=SupportSettings()):
     panels = {split: tuple(event for event in events if event.split == split)
               for split in ("calibration", "selection", "test")}
     required = tuple(panels) if study else ("calibration", "selection")
@@ -52,17 +53,20 @@ def partitions(events, metrics, *, study):
     calibrated = {event.platform for event in panels["calibration"]}
     if study and any({event.platform for event in panels[split]} != calibrated for split in required):
         raise ValueError("each study split must cover the same platforms")
+    if study:
+        test_events = len({event.id for event in panels["test"]})
+        if test_events < support.min_test_events:
+            raise ValueError(f"holdout has {test_events} independent events; minimum is {support.min_test_events}")
+    excluded = []
     for split in required:
         for event in panels[split]:
-            if not event.seeds or not event.day(1) or not event.day(2):
-                raise ValueError(f"{event.key}: requires a launch seed and usable messages on both days")
             if event.platform not in calibrated:
                 raise ValueError(f"{event.key}: platform absent from calibration")
-            cohort_authors = defaultdict(set)
-            for row in event.day(2):
-                cohort_authors[event.cohort(row.actor, metrics.high_activity)].add(row.actor)
-            if max(map(len, cohort_authors.values())) < metrics.min_authors:
-                raise ValueError(f"{event.key}: no cohort meets minimum day-2 author support")
+            coverage = observed_support(event, metrics.high_activity, metrics.min_authors, support)
+            if not coverage["eligible"]:
+                excluded.append(f"{event.key} ({', '.join(coverage['failed_checks'])})")
+    if excluded:
+        raise ValueError(f"traces fail the configured support rules: {', '.join(excluded)}")
     return panels
 
 
@@ -72,7 +76,7 @@ def usage_total(rows):
     for row in rows:
         totals.update({key: value for key, value in row.items() if key != "fallback_reasons"})
         reasons.update(row["fallback_reasons"])
-    return {**totals, "fallback_reasons": dict(reasons)}
+    return {**summarize_usage(()), **totals, "fallback_reasons": dict(reasons)}
 
 
 def evaluate(events, seeds, calibration, settings, metrics, store, llm, *, kind, calls,
@@ -83,12 +87,14 @@ def evaluate(events, seeds, calibration, settings, metrics, store, llm, *, kind,
             result = rollout(event, calibration, settings, store, seed=seed, kind=kind,
                              calls=calls, llm=llm, genome=genome, condition=condition, delay=delay, tag=tag)
             rows.append({"event_id": event.id, "platform": event.platform, "seed": seed,
-                         "rollout_id": result.id, "usage": result.usage, **score(event, result, metrics)})
+                         "rollout_id": result.id, "usage": result.usage, "routing": result.routing,
+                         **score(event, result, metrics)})
     return {
         "kind": kind, "condition": condition, "delay_seconds": delay, "calls_per_rollout": calls,
         "group_loss": platform_mean((row["platform"], row["group_loss"]) for row in rows),
         "system_loss": platform_mean((row["platform"], row["system_loss"]) for row in rows),
         "fitness": platform_mean((row["platform"], row["fitness"]) for row in rows),
+        "routing": routing_totals([row["routing"] for row in rows]),
         "usage": usage_total(row["usage"] for row in rows), "rows": rows,
     }
 
@@ -209,8 +215,10 @@ def run_study(panels, calibration, sim, metrics, settings, store, llm, sweep, sa
                 return panel(selection_panel, mode, genome=genome,
                              tag=f"{method}/{mode}/{seed}/selection/{number}")
 
-            runs.append(search(method, mode, seed, settings.evaluations, candidate, selection,
-                               settings.target if mode == "evolved" else None))
+            result = search(method, mode, seed, settings.evaluations, candidate, selection,
+                            settings.target if mode == "evolved" else None)
+            result["allocation_diversity"] = allocation_diversity(result["evaluations"])
+            runs.append(result)
 
     selected = {}
     for name, method, mode in (("evolved", "ga", "evolved"), ("random_search", "random", "evolved"),

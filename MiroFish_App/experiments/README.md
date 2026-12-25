@@ -72,7 +72,7 @@ From the repository root, the equivalent local command is:
 ```sh
 python3 MiroFish_App/experiments/run_llm_exp45.py \
   --scenarios MiroFish_App/experiments/exp45_scenarios.json \
-  --summary 1_data-prep/apify/data/campaign_sentiment_summary_full.csv \
+  --summary archive/1_data-prep/apify/data/campaign_sentiment_summary_full.csv \
   --output MiroFish_App/result_rerun
 ```
 
@@ -114,9 +114,9 @@ The local equivalent from the repository root is:
 ```sh
 python3 MiroFish_App/experiments/run_llm_judge_exp45.py \
   --synthetic MiroFish_App/result_rerun/llm_exp45_calls.jsonl \
-  --real-comments 1_data-prep/apify/data/social_comments_crawled.jsonl \
-  --analysis 1_data-prep/apify/data/campaign_sentiment_analysis.jsonl \
-  --summary 1_data-prep/apify/data/campaign_sentiment_summary_full.csv \
+  --real-comments archive/1_data-prep/apify/data/social_comments_crawled.jsonl \
+  --analysis archive/1_data-prep/apify/data/campaign_sentiment_analysis.jsonl \
+  --summary archive/1_data-prep/apify/data/campaign_sentiment_summary_full.csv \
   --scenarios MiroFish_App/experiments/exp45_scenarios.json \
   --output MiroFish_App/result_rerun
 ```

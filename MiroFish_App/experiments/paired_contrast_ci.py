@@ -12,7 +12,7 @@ uncertainty in mean effects. For each contrast this reports:
 
 With --summary, sentiment JSD is recomputed from each run's stored sentiment
 shares against that file's reference ratios (for example the full-corpus labels
-from 1_data-prep/apify/label_all_comments.py), so no API calls are needed.
+from archive/1_data-prep/apify/label_all_comments.py), so no API calls are needed.
 
 Usage (from MiroFish_App/): python -m experiments.paired_contrast_ci [--summary path.csv] [--out path.csv]
 """

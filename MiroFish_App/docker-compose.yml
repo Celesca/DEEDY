@@ -54,7 +54,7 @@ services:
       - --frontend-url
       - http://deedy:3000/
     volumes:
-      - ../1_data-prep:/data-prep:ro
+      - ../archive/1_data-prep:/data-prep:ro
       - ./experiments:/app/experiments:ro
       - ./result:/app/result
 
@@ -82,7 +82,7 @@ services:
       - --output
       - /app/result
     volumes:
-      - ../1_data-prep:/data-prep:ro
+      - ../archive/1_data-prep:/data-prep:ro
       - ./experiments:/app/experiments:ro
       - ./result:/app/result
 
@@ -108,7 +108,7 @@ services:
       - --output
       - /app/result
     volumes:
-      - ../1_data-prep:/data-prep:ro
+      - ../archive/1_data-prep:/data-prep:ro
       - ./experiments:/app/experiments:ro
       - ./result:/app/result
 
@@ -140,6 +140,6 @@ services:
       - --output
       - /app/result
     volumes:
-      - ../1_data-prep:/data-prep:ro
+      - ../archive/1_data-prep:/data-prep:ro
       - ./experiments:/app/experiments:ro
       - ./result:/app/result

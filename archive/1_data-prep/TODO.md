@@ -10,7 +10,7 @@ we have no real interaction network to validate how comments spread in the simul
 | TikTok    | Paweekorn | 11                               |
 | Instagram | Skipped   | Only 4 IG comments; not worth it |
 
-Deadline: ~24 Oct 2026. Run every command below from `1_data-prep/crawl4ai-comments-query`.
+Deadline: ~24 Oct 2026. Run every command below from `archive/1_data-prep/crawl4ai-comments-query`.
 
 ---
 
@@ -19,7 +19,7 @@ Deadline: ~24 Oct 2026. Run every command below from `1_data-prep/crawl4ai-comme
 ### 1. Install (once)
 
 ```bash
-cd 1_data-prep/crawl4ai-comments-query
+cd archive/1_data-prep/crawl4ai-comments-query
 pip install -r requirements.txt
 ```
 
@@ -108,8 +108,8 @@ python run_reply_crawl.py tiktok
 - [x] Compare against the simulation. Run from `MiroFish_App/`, with one `--observed` per file:
   ```bash
   python -m experiments.reply_tree_check \
-    --observed "MK Buffet=../1_data-prep/crawl4ai-comments-query/output/replies/facebook_mk-buffet.jsonl" \
-    --observed "Parameter Gelato=../1_data-prep/crawl4ai-comments-query/output/replies/tiktok_parameter-gelato.jsonl"
+    --observed "MK Buffet=../archive/1_data-prep/crawl4ai-comments-query/output/replies/facebook_mk-buffet.jsonl" \
+    --observed "Parameter Gelato=../archive/1_data-prep/crawl4ai-comments-query/output/replies/tiktok_parameter-gelato.jsonl"
   ```
 - [x] Focus on `reply_share` (fraction of comments that are replies) and `largest_cascade_share`. Depth is not directly comparable, because Facebook and TikTok cap how deep replies can nest.
 - [x] Add the result to the paper in 1–2 sentences (it is already at the 6-page limit). Put details in the supplementary.

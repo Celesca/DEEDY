@@ -15,7 +15,7 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).parents[2]
-LABELS = ROOT / "1_data-prep/apify/data/comment_sentiment_labels.jsonl"
+LABELS = ROOT / "archive/1_data-prep/apify/data/comment_sentiment_labels.jsonl"
 PAIRS = ROOT / "MiroFish_App/result_rerun/llm_judge_exp45_pairs.jsonl"
 LABEL_MODEL = "openai/gpt-6-luna-decisions"
 SENTIMENTS = ("negative", "neutral", "positive")

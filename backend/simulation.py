@@ -7,6 +7,7 @@ from random import Random
 from time import perf_counter
 
 from .data import DAY, Message
+from .diagnostics import routing_diagnostics
 from .policies import Action, Router, Slot, action_entropy
 
 
@@ -28,6 +29,7 @@ class Rollout:
     public: tuple[Message, ...]
     cohorts: dict[str, str]
     usage: dict
+    routing: dict
 
 
 class Timeline:
@@ -192,10 +194,12 @@ def rollout(event, calibration, settings, store, *, seed, kind, calls=0, llm=Non
         raise RuntimeError("rollout did not consume its call quota")
     store.finish(identifier)
     return Rollout(identifier, tuple(timeline.posts), cohorts,
-                   summarize_usage(decisions, perf_counter() - start))
+                   summarize_usage(decisions, perf_counter() - start),
+                   routing_diagnostics(decisions, anchor=event.anchor, slots=settings.slots,
+                                       seed_count=len(event.seeds)))
 
 
-def replay(store, identifier):
+def replay(store, identifier, *, include_message_provenance=False):
     manifest, complete, entries = store.read(identifier)
     settings = SimulationSettings(**manifest["settings"])
     seeds = tuple(Message(**row) for row in manifest["seeds"])
@@ -234,5 +238,16 @@ def replay(store, identifier):
         timeline.publish(message)
     if complete and router.remaining:
         raise ValueError("invalid replay call count")
-    return {"manifest": manifest, "complete": complete, "decisions": len(entries),
-            "public": [asdict(message) for message in timeline.posts], "usage": summarize_usage(entries)}
+    result = {
+        "manifest": manifest, "complete": complete, "decisions": len(entries),
+        "public": [asdict(message) for message in timeline.posts], "usage": summarize_usage(entries),
+        "routing": routing_diagnostics(entries, anchor=manifest["anchor"], slots=settings.slots,
+                                       seed_count=len(seeds)),
+    }
+    if include_message_provenance:
+        result["message_provenance"] = {
+            row["public_id"]: {"cohort": row["cohort"],
+                               "source": "llm" if row["route"] == "llm" and not row["fallback"] else "abm"}
+            for row in entries if row["public_id"] is not None
+        }
+    return result

@@ -3,6 +3,8 @@
 from bisect import bisect_left
 from collections import Counter, defaultdict
 from dataclasses import dataclass
+import hashlib
+import json
 from math import log1p, log2
 from random import Random
 import re
@@ -213,16 +215,48 @@ def coding_agreement(items):
             "codebook_agreement_coder_1": auto_first / n, "codebook_agreement_coder_2": auto_second / n}
 
 
-def blinded_sample(events, rollouts, size, seed):
-    """Draw equal numbers of observed and simulated day-2 messages without source labels."""
-    if size < 2 or size % 2:
-        raise ValueError("blinded sample size must be positive and even")
+def sample_digest(row):
+    content = json.dumps([row["text"], row["parent_text"]], ensure_ascii=False).encode("utf-8")
+    return hashlib.sha256(content).hexdigest()
+
+
+def audit_coded_sample(items, provenance=None):
+    overall = coding_agreement(items)
+    if provenance is None:
+        return overall
+    by_id = {row["sample_id"]: row for row in provenance}
+    label_ids = {row["sample_id"] for row in items}
+    if len(by_id) != len(provenance) or len(label_ids) != len(items) or label_ids != by_id.keys():
+        raise ValueError("the labels and provenance must have the same unique sample IDs")
+    groups = {axis: defaultdict(list) for axis in ("source", "platform", "cohort")}
+    for item in items:
+        origin = by_id[item["sample_id"]]
+        if origin["sha256"] != sample_digest(item):
+            raise ValueError(f"sample {item['sample_id']} differs from its provenance")
+        for axis, buckets in groups.items():
+            buckets[origin[axis]].append(item)
+    return {**overall, **{
+        f"by_{axis}": {group: coding_agreement(rows) for group, rows in sorted(buckets.items())}
+        for axis, buckets in groups.items()
+    }}
+
+
+def blinded_sample(events, rollouts, size, seed, *, high_activity=3, balance_sources=False):
+    """Draw day-2 messages and return a blinded sample and separate source metadata."""
+    group_count = 3 if balance_sources else 2
+    if size < group_count or size % group_count:
+        raise ValueError(f"blinded sample size must be a positive multiple of {group_count}")
+    if high_activity < 2:
+        raise ValueError("high-activity threshold must be at least two")
     by_trace = {(event.platform, event.id): event for event in events}
     reference, generated, included = [], [], set()
 
-    def add(target, scored, parents):
+    def add(target, scored, parents, event, message_provenance=None):
         by_id = {row.id: row.text for row in parents}
-        target.extend((row.text, by_id[row.parent]) for row in scored)
+        for row in scored:
+            origin = (message_provenance[row.id] if message_provenance is not None else
+                      {"source": "observed", "cohort": event.cohort(row.actor, high_activity)})
+            target.append((row.text, by_id[row.parent], {"platform": event.platform, **origin}))
 
     for result in rollouts:
         manifest = result["manifest"]
@@ -231,19 +265,30 @@ def blinded_sample(events, rollouts, size, seed):
         if not result["complete"] or event is None or event.anchor != manifest["anchor"]:
             raise ValueError("sample requires complete rollouts matched to traces by platform, event and anchor")
         if key not in included:
-            add(reference, event.day(2), (*event.seeds, *event.observed))
+            add(reference, event.day(2), (*event.seeds, *event.observed), event)
             included.add(key)
         timeline = tuple(Message(**row) for row in result["public"])
         start = event.anchor + DAY
         scored = (row for row in timeline if start <= row.at < start + DAY)
-        add(generated, scored, (*event.seeds, *timeline))
+        add(generated, scored, (*event.seeds, *timeline), event, result["message_provenance"])
 
     rng = Random(seed)
-    n = size // 2
-    if min(len(reference), len(generated)) < n:
-        raise ValueError("insufficient observed or simulated messages for the requested sample size")
-    chosen = rng.sample(reference, n) + rng.sample(generated, n)
+    n = size // group_count
+    pools = {"observed": reference, "simulated": generated}
+    if balance_sources:
+        pools = {"observed": reference, "abm": [], "llm": []}
+        for item in generated:
+            pools[item[2]["source"]].append(item)
+    chosen = []
+    for label, pool in pools.items():
+        if len(pool) < n:
+            raise ValueError(f"insufficient {label} messages for the requested sample size")
+        chosen.extend(rng.sample(pool, n))
     rng.shuffle(chosen)
-    return [{"sample_id": index, "text": text, "parent_text": parent,
-             "coder_1": None, "coder_2": None}
-            for index, (text, parent) in enumerate(chosen, 1)]
+    items, provenance = [], []
+    for index, (text, parent, origin) in enumerate(chosen, 1):
+        item = {"sample_id": index, "text": text, "parent_text": parent,
+                "coder_1": None, "coder_2": None}
+        items.append(item)
+        provenance.append({"sample_id": index, "sha256": sample_digest(item), **origin})
+    return items, provenance
