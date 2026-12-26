@@ -1,6 +1,6 @@
 # Budgeted social simulation for GECCO
 
-The runner implements the protocol in the [draft paper](draft_paper.latex) and [research notes](research_notes.md). It reads local X and Facebook exports, fits a stochastic agent policy from calibration traces, and compares ways to allocate a fixed number of OpenRouter calls. A published action can change what later simulated agents read.
+The runner implements the protocol in the [draft paper](draft_paper.tex) and [research notes](research_notes.md). It reads local X and Facebook exports, fits a stochastic agent policy from calibration traces, and compares ways to allocate a fixed number of OpenRouter calls. A published action can change what later simulated agents read.
 
 ## Run from the repository root
 

@@ -1,0 +1,796 @@
+% Build from this directory with pdflatex draft_paper.tex (run twice).
+\documentclass[dvipsnames,format=sigconf,anonymous=true,review=true]{acmart}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\setcopyright{none}
+\settopmatter{printacmref=true,printfolios=true}
+\acmConference[GECCO '27]{Genetic and Evolutionary Computation Conference}
+  {July 12--16, 2027}{Krakow, Poland}
+\acmYear{2027}
+\acmDOI{}
+\acmISBN{}
+\raggedbottom
+
+\title{Who Gets the Next LLM Call? Evolving Budgeted Routing for Social Simulation}
+\author{Anonymous Author(s)}
+\keywords{agent-based modeling, social media simulation, evolutionary
+  search, inference budgets, temporal validation}
+
+\begin{document}
+
+\begin{abstract}
+A large language model (LLM) can inform an agent's response to a
+social-media discussion, but each decision uses inference budget. We
+propose evolving a routing policy that decides which agent receives
+an LLM call at each opportunity in an agent-based simulation. Agents
+without a call use a stochastic behavioral policy. Both policies can
+pass, comment on an event post, or reply to a visible comment. Published
+messages update a shared timeline and can influence later decisions.
+We specify a matched-budget evaluation against English-language
+discussion traces from X (Twitter) and Facebook. The primary outcomes
+are the fidelity of visible reactions within prespecified user
+cohorts and the fidelity of aggregate reply structure and timing on
+held-out event days. Uniform allocation, fixed cohort priority, and
+an uncertainty rule test the value of adaptive allocation, while
+budget-matched random and coordinate search test the value of
+evolution. A secondary experiment varies access to observed first-day
+context, and a budget sweep measures marginal fidelity gains.
+The pipeline has been tested on synthetic traces. Empirical
+evaluation is pending.
+\end{abstract}
+
+\ccsdesc[500]{Computing methodologies~Multi-agent systems}
+\ccsdesc[500]{Computing methodologies~Genetic algorithms}
+\ccsdesc[300]{Computing methodologies~Model verification and validation}
+
+\maketitle
+
+\section{Introduction}
+
+When someone posts a question about an event, the answer can change
+the course of the discussion. It gives later participants new
+information and another place to reply. A social-media simulator
+therefore has to reproduce two things at once. It has to represent how
+different groups respond, and it has to reproduce the reply patterns
+that emerge as those responses become visible. A simulation can match
+the overall number of supportive or critical comments and still
+produce threads that are too deep or replies that arrive too late.
+
+A stochastic agent-based model (ABM) can generate many decisions
+cheaply. A large language model (LLM) can interpret the particulars of
+a conversation, including what a visible reply is responding to, but
+each call uses inference budget. Existing hybrid approaches have
+assigned LLMs by user category or selected user--item pairs for
+engagement prediction \cite{mou2024,li2026trisim}. In a discussion that
+unfolds over time, the same participant may need different kinds of
+reasoning at different moments. For example, using one call when an
+infrequent contributor first asks about an unclear announcement may
+change what several later agents can read. Using that call after the
+question has already been answered may lead to a different trajectory.
+Whether this difference improves fidelity to real discussions is an
+empirical question.
+
+\textbf{Our main question is whether selective LLM use in a hybrid ABM
+improves both cohort-level behavior and system-level interaction
+patterns on unseen real events at the same inference budget.}
+At each decision opportunity, a router decides whether the agent
+uses the LLM or the stochastic policy. Both policies can pass,
+comment, or reply. Both update the same simulated timeline, so the
+placement of a call can alter the context for later decisions. We
+freeze the router before evaluating it on later event discussions
+from X (Twitter) and Facebook. This tests whether the allocation
+rule transfers beyond the events that guided its selection.
+
+The paper makes three contributions.
+
+\begin{enumerate}
+  \item \textbf{Evolutionary routing under a fixed call budget.}
+  We evolve a decision rule that considers the agent's activity
+  cohort and the state of the discussion. We compare it with uniform
+  allocation, fixed cohort priority, and an entropy rule at the same
+  number of LLM calls. We separately compare genetic, random, and
+  coordinate search to test whether evolution helps find better
+  routing rules within the same search budget.
+
+  \item \textbf{Temporal validation with and without first-day evidence.}
+  We measure cohort reactions and reply structure and timing against
+  observed day~2 of held-out events. We test the same frozen router
+  using launch facts and pre-event priors, then add a bounded sample
+  of observed day~1 evidence. We ask whether first-day evidence changes
+  the router's advantage over a matched-budget baseline. Both arms
+  could improve equally from more context while the routing advantage
+  stays the same.
+
+  \item \textbf{A budget--fidelity comparison.}
+  We sweep the fraction of decisions assigned to the LLM, using the
+  zero-call ABM as a reference. The sweep measures the marginal
+  fidelity gained from additional calls and actual inference spend.
+  We describe an elbow only if diminishing returns recur across
+  development events and seeds. A Pareto analysis is conditional on
+  a reproducible trade-off between cohort and system fidelity.
+\end{enumerate}
+
+Our main hypothesis requires a meaningful gain on both fidelity
+outcomes at the same budget. A feed-delay experiment tests whether
+any gain is sensitive to the propagation of simulated messages.
+
+\section{Related Work}
+
+\subsection{Social simulation and rule-based ABMs}
+
+Social simulation studies how mechanisms of behavior and interaction
+give rise to group-level outcomes. In an agent-based model (ABM),
+individual agents have states, observe their surroundings, and
+follow local decision rules. Agents and the simulator's environment
+change as actions accumulate \cite{macal2010,grimm2020}. Schelling's
+segregation models and Granovetter's threshold models illustrate
+how local preferences or thresholds can produce collective outcomes
+that are difficult to infer from average preferences alone
+\cite{schelling1971,granovetter1978}. For online discussions, an
+analogous mechanism is sequential exposure. Each comment creates a
+new reply opportunity and can change how subsequent readers
+interpret the event.
+
+An ABM persona can encode activity, interests, or a propensity to
+reply. Translating those traits into realistic behavior requires a
+rule for how each person responds to a specific situation. For
+example, a model can fit average response rates while missing that
+infrequent contributors are more likely to ask clarifying questions
+early in a discussion. Rules can smooth over such differences when
+they share thresholds across groups, summarize exposure too coarsely,
+or omit the meaning of the parent comment. Public trace data commonly
+give an incomplete view of exposure, which also makes multiple
+mechanisms consistent with the same observed volumes. Empirical
+validation and pattern-oriented modeling therefore use complementary
+patterns across levels to constrain candidate models
+\cite{windrum2007,grimm2005}. In a Twitter ABM, Charlton et al.
+calibrated summaries of individual activity and collective
+sentiment against observed traces \cite{charlton2016}. We use group-level reactions and
+reply structure and timing.
+
+\subsection{LLM agents and behavioral fidelity}
+
+Generative Agents demonstrated believable behavior and emergent
+coordination in a small sandbox using language models with memory,
+reflection, and planning \cite{park2023}. $S^3$ brought LLM agents to
+online social networks and used real data in individual- and
+population-level evaluations \cite{gao2023}. OASIS scales this design
+through a platform state store, a recommender, stochastic activation,
+and concurrent inference. Its agent module selects actions after
+activation. The reported million-agent misinformation experiment ran
+on 24 A100 GPUs within a week \cite{yang2024}. That is an illustration
+of the compute scale of one study. Our question concerns the value of
+allocating inference to some activated decisions within a common
+compute allowance.
+
+Language allows agents to respond to context that is hard to encode
+in hand-written rules. Believability and empirical fit still require
+separate evidence. Larooij and T\"ornberg document reliance on
+face validity and loosely grounded outcomes in generative ABMs
+\cite{larooij2026}. Li et al. report homogenization in synthetic
+opinion samples \cite{li2025dasman}. In a replicated LLM-agent study
+of a Reddit-like forum, Toma\v{s}evi\'c et al. operationalize
+validation with multiple observable distributional and network
+patterns \cite{tomasevic2026}. These findings motivate measuring
+errors by cohort and keeping interaction structure visible as an
+independent endpoint.
+
+\subsection{Hybrid ABMs and inference allocation}
+
+A hybrid ABM combines decision mechanisms inside a common simulation.
+HiSim uses LLMs for core users and deductive rules for ordinary users.
+Its comparison with corresponding rule-only models shows gains on
+many aggregate measures across three events, alongside higher
+attitude bias in some settings \cite{mou2024}. That evidence supports
+hybridization for particular outcomes. HiSim's assignment is based
+on user category. AgoraSim supports ratio-controlled populations
+with multiple decision mechanisms and common action interfaces
+\cite{chen2026}. Population mix is a useful comparison when assessing
+whether action-level switching adds value.
+
+TriSim learns a budget-aware selector that chooses which user--item
+pairs receive LLM engagement assessments, then integrates those
+scores with a population-wide ranking \cite{li2026trisim}. This is
+a close allocation precedent. Its measured task is engagement
+ranking for a held-out item. The predictions do not become a
+sequence of interactions that alters subsequent inputs. RouteLLM
+also learns a cost-aware router, with stronger and weaker language
+models competing to answer each request \cite{ong2025}. In our
+setting the alternatives are a stochastic policy and an LLM, and
+the routed action may change the context for later requests. We
+therefore assess a router on complete trajectories and compare it
+with simple routing policies using the same simulator and allowance.
+
+\subsection{Evolutionary calibration and temporal evaluation}
+
+Evolutionary search has been used to calibrate stochastic ABMs.
+Stonedahl et al. show in a GECCO Companion study that the
+choice of fitness changes calibration and held-out fit for an
+online news-consumption ABM \cite{stonedahl2011}. Robles et al. compare metaheuristics on a word-of-mouth simulator
+calibrated to historical awareness and diffusion outputs
+\cite{robles2021}. Here the decision policies are shared, and search
+acts on how scarce LLM decisions are allocated. The comparison with
+random and local search in the same policy class addresses whether
+evolutionary operators add value under a matched search budget.
+We use budget-indexed optimizer traces and common checkpoints,
+following anytime assessment principles for black-box optimization
+\cite{hansen2022}.
+
+Chaturvedi et al.\ test an evolved foraging controller by disabling
+inter-agent sensing and measuring the change in aggregation
+\cite{chaturvedi2026swarming}. Our feed-delay experiment similarly
+changes the information available to the agents while holding the
+evolved parameters fixed. Ye et al.\ compare evolutionary algorithms
+across controlled benchmark instances and show that rankings can
+change with the fitness landscape \cite{ye2026blockbench}. This
+motivates examining router search across events and seeds.
+
+For the data representation, PHEME shows how responding tweets can
+be organized into timestamped conversations with parent edges, and
+how reply structure is informative when classifying stance
+\cite{zubiaga2016}. This supports retaining both chronology and
+parent relationships. It also motivates grouping related posts
+by event when partitioning data. We evolve the router on development
+events and evaluate both behavior and structure on subsequent days
+of held-out events.
+
+\section{Methodology}
+
+\subsection{Event timeline and observations}
+
+Figure~\ref{fig:architecture} shows the online simulation loop.
+An event starts with one or more externally supplied seed posts
+that were public by the simulation cutoff. Each rollout uses one
+platform trace at a time. The simulator stores messages in event
+time with a stable tie breaker and maintains a parent index for
+threaded replies. Snapshots and an append-only action log support
+replay. The shared activation schedule specifies the $N$ decision
+opportunities and their order before rollout, with activity rates
+estimated on development data.
+
+At an opportunity, the simulated feed exposes the seed posts and a
+bounded view of already published messages. The default feed takes
+recent eligible messages in reverse time order and includes recent
+replies directed at the active agent. A seen-message cache can
+prevent duplicate exposure. This observation mechanism is fixed
+across routing arms and gives an explicit platform abstraction.
+A generated message becomes available to later agents only after
+it is committed. Two agents can therefore receive different
+contexts even at the same nominal time. The experiment concerns
+the observable interaction process under this feed assumption.
+
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}[
+    box/.style={draw=black!68, rounded corners=2pt, align=center,
+      font=\scriptsize, minimum height=6.5mm, inner xsep=4pt,
+      inner ysep=2pt, text width=24mm},
+    flowarrow/.style={-{Stealth[length=1.8mm]}, thick, draw=black!74},
+    annotation/.style={font=\scriptsize, text=black!78}
+  ]
+    \node[box, fill=blue!7] (feed) {Clock and visible feed};
+    \node[box, fill=blue!7, below=3mm of feed] (route)
+      {Router and call quota};
+    \node[box, fill=orange!9, below left=4mm and -1mm of route] (abm)
+      {Stochastic policy};
+    \node[box, fill=orange!9, below right=4mm and -1mm of route] (llm)
+      {LLM policy};
+    \node[box, fill=blue!7, below=19mm of route] (apply)
+      {Validate and apply};
+    \node[box, fill=blue!7, below=3mm of apply] (store)
+      {Timeline and action log};
+    \draw[flowarrow] (feed) -- (route);
+    \draw[flowarrow] (route) -| (abm);
+    \draw[flowarrow] (route) -| (llm);
+    \draw[flowarrow] (abm) |- (apply);
+    \draw[flowarrow] (llm) |- (apply);
+    \draw[flowarrow] (apply) -- (store);
+    \coordinate (feedback) at ([xshift=4mm]llm.east);
+    \draw[flowarrow] (store.east) -- (store.east -| feedback)
+      -- (feed.east -| feedback)
+      -- node[midway, above, annotation] {next slot} (feed.east);
+  \end{tikzpicture}
+  \caption{Budgeted decision loop. The timeline is initialized from
+    event seeds. During development, scored rollouts guide selection
+    of the routing rule. During test, the rule is frozen.}
+  \Description{In an online loop, the clock and visible feed provide
+    context to a budgeted router. It selects the stochastic or LLM
+    policy, then the proposed action is validated and applied to the
+    timeline and action log. The updated timeline feeds the next slot.}
+  \label{fig:architecture}
+\end{figure}
+
+\subsection{Policies and shared action interface}
+
+An agent's persistent state includes its activity cohort, recent
+simulation actions, and recently seen messages. Both policies
+produce an action from \textsc{Pass}, \textsc{Comment} on a seed
+post, and \textsc{Reply} to a visible user message. A visible
+action includes a legal parent and English text.
+For the stochastic path, a development-fitted policy samples from
+a distribution over legal actions, then selects a compatible parent
+and uses a development-only template bank to render visible text.
+For the LLM path, the model uses a bounded context to choose the
+action, parent, and text in the same response. Both paths share the
+same validator and state transitions. An invalid LLM output or
+timeout consumes its call and falls back to the rule-based policy.
+A pass is recorded in the action log and adds no public message.
+
+\subsection{Evolving a budgeted router}
+
+At slot $t$ for agent $i$, let $g_i$ be its predeclared cohort,
+$x_{it}$ be available context features, and $H_{it}$ be the entropy
+of the stochastic policy's action distribution. The candidate
+score is
+\begin{equation}
+  s_\theta(i,t)=\alpha_{g_i}+\beta^\top x_{it}
+    +\gamma_{g_i}H_{it}.
+\end{equation}
+Features can include the number of recent visible replies, the
+age of the newest available thread message, and time since the
+agent last acted. A threshold and a pacing correction use the
+remaining call and slot counts. For $0<K_t<N_t$, route to the LLM
+when the score exceeds the base threshold adjusted by
+$\lambda(K/N-K_t/N_t)$ with fixed $\lambda\geq 0$.
+An empty quota uses the stochastic policy. At $K_t=N_t$, reserve
+all remaining slots for the LLM. Because the future slot count is
+fixed and the router uses only the current view, this gives exactly
+$K$ calls without using future messages.
+
+The genome has ten real-valued entries in $[-2,2]$. They comprise
+three cohort offsets, three context weights, three cohort-specific
+entropy weights, and the base threshold. The pacing coefficient is fixed
+at $\lambda=2$. The steady-state GA retains the four best genomes
+seen so far. It selects each parent by tournament of size three and
+forms a child by independently interpolating each coordinate.
+Gaussian mutation ($\sigma=0.5$) perturbs one randomly selected
+coordinate and independently perturbs each other coordinate with
+probability $0.15$. Offspring are clipped to the search bounds.
+For calibration rollouts, candidate fitness is
+\begin{equation}
+  F(\theta)=\tfrac{1}{2}\,\overline{L}_{\mathrm{group}}(\theta)
+            +\tfrac{1}{2}\,\overline{L}_{\mathrm{system}}(\theta),
+  \label{eq:fitness}
+\end{equation}
+where each loss is bounded in $[0,1]$ and the bars denote averages
+over seeds and events, balancing by platform. Search uses shared
+activation schedules and matched seed panels. Re-evaluate finalists
+on separate selection events or seeds, then freeze the rule. Match
+candidate evaluations, per-candidate rollout budgets, and selection
+rules for genetic, random, and local search. Record both cost to
+discover a policy and cost to deploy it.
+
+\section{Experiments}
+
+\subsection{Data, platforms, and holdout}
+
+The planned benchmark uses public English-language event discussions
+from X and Facebook through authorized sources. A normalized message
+has a platform, event ID, seed ID, message ID, pseudonymous author
+key, event time, parent ID, text, and language flag. The X adapter
+uses the conversation identifier for the seed and the reply
+relationship for the immediate parent \cite{xdocs}. The Facebook
+adapter distinguishes post comments from comment replies
+\cite{metadocs}. Unknown parents and missing author keys are recorded
+and audited separately. The analysis uses observed, resolvable
+threads under a documented collection protocol. Platform identity
+is retained throughout. Cross-posts and source posts about the same
+event are assigned to the same split across both platforms.
+
+Define cohorts from a fixed lookback ending before the event.
+For example, an observed contributor can have low, high, or no
+recorded prior activity under the observation protocol. The
+simulated roster and potential newcomer slots are sampled from
+development-fitted priors. The held-out list of contributors is
+used only for scoring. Use a development pilot to set minimum
+support for resolved trees, replies, and distinct authors by
+cohort. Set the holdout size using variability across independent
+events. Record exclusions and lock eligibility before evaluating
+held-out policies.
+
+\subsection{Primary fidelity test on unseen events}
+\label{sec:holdout}
+
+Use earlier events for calibration, separate development events for
+policy selection, and later events for confirmatory testing. Day~1
+is the first 24 hours after the event anchor, and day~2 is the next
+24 hours. Score day~2 against the observed trace. Freeze the router,
+the operating budget, and the evaluation rules before scoring
+held-out events. A matched simulated day~1 warm-up uses only the ABM.
+Launch facts and pre-event priors are available in the zero-shot
+condition. Observed day~2 messages, contributors, and reply edges
+are used only for evaluation. This tests transfer of the fitted
+router across events. A prospective holdout would also reduce the
+risk that discussion text occurred in LLM pretraining.
+
+\subsection{Matched-budget routing comparisons}
+
+\begin{table}[t]
+  \caption{Comparisons at the same budget of $K$ LLM decision calls.}
+  \label{tab:comparisons}
+  \small
+  \begin{tabular}{@{}p{.28\columnwidth}p{.64\columnwidth}@{}}
+    \toprule
+    Comparator & Allocation or optimization rule \\
+    \midrule
+    Uniform & Select $K$ of the shared slots uniformly without replacement. \\
+    Fixed cohort & Prioritize cohorts using pre-event activity and the
+      same budget controller. \\
+    Uncertainty & Rank opportunities by stochastic-policy entropy with
+      the same budget controller. \\
+    Random search & Sample candidate genomes under the same search budget. \\
+    Local search & Tune the same genome by coordinate perturbations
+      under the same search budget. \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:comparisons} separates the gain from allocating calls
+differently from the gain due to evolutionary search.
+Group-only and context-only refits test which inputs support the
+routing effect. A feedback sensitivity experiment delays the
+visibility of published user messages while preserving the seed
+posts and the warm-up. Keep both policies and their call quotas
+fixed. Measure the paired loss reduction relative to uniform under
+the delayed feed and subtract the same reduction under the normal
+feed. Also measure the number of slots with
+visible reply targets, the allocation of calls by cohort and hour,
+and the share of calls forced by $K_t=N_t$. These diagnostics
+distinguish changes in opportunity, allocation, and response volume.
+The intervention concerns information flow within the simulated feed.
+
+All routed arms share $K$, the activation schedules, the LLM
+snapshot, the request format, token limits, and configured provider
+price ceilings. Record achieved calls, billed tokens, inference
+spend, failures, and wall-clock time. The zero-call ABM estimates
+what the simulation achieves without access to the LLM.
+
+\subsection{Does evolutionary search improve policy discovery?}
+\label{sec:search-evaluation}
+
+The comparison with uniform routing tests where to put the calls.
+The optimizer experiment holds the routing representation, objective,
+and evaluation budget fixed, and tests how to discover the rule.
+
+For each search seed, all three optimizers start from the same four
+uniformly sampled genomes and use the same rollout seed panel.
+Random search continues sampling uniformly. Coordinate search tries
+one direction per evaluation and tries the other if the first fails
+to improve fitness. It halves the step after a sweep, with a
+minimum of $0.125$. Repeat the comparison across independent search
+seeds.
+Count a scored candidate as one objective evaluation and log all
+rollouts, inference tokens, and elapsed time. Compare the best
+observed development fitness at fixed fractions of the search
+budget and re-evaluate the corresponding incumbents on a common
+selection panel outside the inner search. Charge the selection
+rollouts to each optimizer's budget. Report the median and spread
+over optimizer seeds, along with calls and actual inference spend.
+When a target score can be set on pilot data in advance, report the
+fraction reaching it and the cost to reach it. Confirmatory events
+remain outside all search curves and target setting. For each
+optimizer, freeze the best checkpoint on the selection panel
+across the same number of search seeds. The final comparison
+evaluates these policies under the same rollout budget. Before
+fixing the search budget, repeat selected candidate evaluations
+to estimate fitness variation from rollouts and model responses,
+and measure how often distinct genomes allocate calls to the
+same slots on the calibration panel.
+
+\subsection{Does first-day evidence change the routing gain?}
+
+In the one-day condition, the LLM receives a bounded summary and
+examples from observed day~1, extracted by the same procedure for
+every arm. The zero-shot and one-day conditions use the same
+simulated warm-up, the same frozen policies, and the same call and
+token limits. Observed day~1 messages remain in the prompt context
+only and are not inserted into the simulated timeline. Both conditions
+score the same observed day~2. For each endpoint, define the routing
+gain as baseline loss minus evolved-router loss. Subtract the
+zero-shot gain from the one-day gain within the same event and
+seed. This measures whether evidence changes the value of
+targeted allocation beyond any common improvement in both arms.
+
+\subsection{Inference budget and diminishing returns}
+
+Sweep $K/N$ on development events. Compare the frozen evolved router
+and the simple allocation rules at each budget, and anchor the curve
+with the zero-call ABM. An all-LLM rollout is a reference if compute
+permits. Plot both endpoints against completed calls and billed
+spend, and compare fidelity at overlapping costs when spend differs.
+Treat a change in marginal improvement as exploratory unless it
+recurs across events and seeds. A Pareto analysis is reserved for
+a persistent trade-off at comparable cost. The confirmatory budget
+is selected on development data.
+
+\subsection{Endpoints and inference}
+
+\paragraph{Visible cohort behavior.}
+Within each prespecified activity cohort, label visible messages
+by action type and reaction to the event or its parent message
+using a frozen English codebook. Candidate labels include support,
+opposition, question, and other. Use the same coding procedure for
+both sources and report a blinded human audit and agreement.
+The pilot classifier uses English lexical rules. Validate it against
+blind human labels with parent context and report agreement by
+message source before using it for the primary analysis.
+Compute each cohort's author-weighted joint distribution of action
+and label, giving each contributing author the same weight.
+The cohort loss is the mean base-2 Jensen--Shannon divergence
+across eligible cohorts, with a prespecified penalty for an empty
+simulated cohort when the reference has captured contributions.
+Report cohort support and low-frequency label errors as well.
+Missing exposure data limit this metric to visible behavior.
+
+\paragraph{Interaction patterns and timeline.}
+The system loss is the equal-weight average of two distributional
+distances. The first uses base-2 Jensen--Shannon divergence on the joint
+distribution of reply subtree size and depth, using common
+development-defined bins. Day-2 subtrees are rooted at top-level
+user comments from the scored window and include singletons.
+The second uses one-dimensional Wasserstein distance between
+hourly reply-time distributions, divided by 23 hours to scale it
+to $[0,1]$. This preserves temporal order and penalizes larger
+shifts more. Use a maximal penalty when a required simulated
+distribution is empty and the observed distribution has support.
+Report both components, absolute comment and reply counts, and
+errors in log-transformed counts. Count error guards against
+matching normalized patterns by producing too few messages.
+Also report unmatched parents and observation coverage. Replies to older trees can appear in the reply-timing
+metric while their subtrees are excluded from the day-2 structural
+metric. No recorded test-day reply edge is used to generate a
+trajectory.
+
+\paragraph{Statistical comparison.}
+Pair methods on events and shared stochastic schedules. Report
+platform-stratified effects, paired differences with event-cluster
+uncertainty, and per-event results. The two endpoints are
+co-primary. Define improvement as comparator loss minus router
+loss. A joint claim requires a prespecified meaningful gain on
+both endpoints against the strongest simple comparator selected
+on development data, with checks on each macro component and
+visible volume. Report all prespecified comparator effects.
+Evidence that evolution itself helps requires gains over
+matched search in efficiency or held-out quality. Distinguish
+these outcomes when interpreting the results.
+Report seeds, configuration, search traces, and a reproducible artifact
+with synthetic fixtures and approved aggregate results where
+raw records cannot be shared.
+
+\section{Scope and Status}
+
+The protocol targets public, visible event conversations under a
+common timeline abstraction and platform-specific observation limits.
+A synthetic smoke test followed the workflow from search and policy
+selection through holdout scoring and replay. It exercised 62 live
+decision calls with the planned quotas and zero fallbacks. The live
+test used a single fictional holdout event, one search seed, and one
+candidate beyond the shared initialization per optimizer. These
+checks establish software behavior. Empirical validation requires
+audited traces, validated reaction labels, and multiple independent
+events and search seeds.
+
+\paragraph{Research software.}
+OpenAI ChatGPT assisted the implementation of the simulator,
+optimizer comparisons, trace replay, and evaluation harness, and
+helped verify the synthetic smoke test. The study configuration and
+inference ledger identify the decision model and deployment settings.
+The planned artifact includes commands for a synthetic run, a
+fixed trace for credential-free replay, and approved data or
+aggregates for regenerating the main figures
+\cite{daros2026reproducibility}.
+
+\begin{acks}
+OpenAI ChatGPT assisted with literature discovery, the working
+outline and draft text, editing, and figure-code preparation.
+The authors are responsible for the final writing and for
+verifying the sources, methods, and manuscript.
+\end{acks}
+
+\begin{thebibliography}{26}
+
+\bibitem[Charlton et~al.(2016)]{charlton2016}
+Nathaniel Charlton, Colin Singleton, and Danica Vukadinovi\'c Greetham. 2016.
+\newblock In the mood: The dynamics of collective sentiments on Twitter.
+\newblock \emph{Royal Society Open Science} 3, Article 160162.
+\newblock \url{https://doi.org/10.1098/rsos.160162}.
+
+\bibitem[Chaturvedi et~al.(2026)]{chaturvedi2026swarming}
+Siddharth Chaturvedi, Ahmed El-Gazzar, and Marcel van Gerven. 2026.
+\newblock Emergence of Internal State-Modulated Swarming in Multi-Agent
+Patch Foraging System.
+\newblock In \emph{Proceedings of the Genetic and Evolutionary
+Computation Conference (GECCO '26)}. ACM, 87--95.
+\newblock \url{https://doi.org/10.1145/3795095.3805114}.
+
+\bibitem[Chen(2026)]{chen2026}
+Chung-Chi Chen. 2026.
+\newblock AgoraSim: A Hybrid Agent-Based Modeling Framework.
+\newblock arXiv:2607.05999.
+\newblock \url{https://arxiv.org/abs/2607.05999}.
+
+\bibitem[Da Ros et~al.(2026)]{daros2026reproducibility}
+Francesca Da Ros, Tarik Za\v{c}iragi\'{c}, Aske Plaat, Thomas B\"ack,
+and Niki van Stein. 2026.
+\newblock Assessing Reproducibility in Evolutionary Computation:
+A Case Study using Human- and LLM-based Assessment.
+\newblock In \emph{Proceedings of the Genetic and Evolutionary
+Computation Conference (GECCO '26)}. ACM, 13--22.
+\newblock \url{https://doi.org/10.1145/3795095.3805069}.
+
+\bibitem[Gao et~al.(2023)]{gao2023}
+Chen Gao, Xiaochong Lan, Zhihong Lu, Jinzhu Mao, Jinghua Piao,
+Huandong Wang, Depeng Jin, and Yong Li. 2023.
+\newblock $S^3$: Social-network Simulation System with Large
+Language Model-Empowered Agents.
+\newblock arXiv:2307.14984.
+\newblock \url{https://arxiv.org/abs/2307.14984}.
+
+\bibitem[Granovetter(1978)]{granovetter1978}
+Mark Granovetter. 1978.
+\newblock Threshold Models of Collective Behavior.
+\newblock \emph{American Journal of Sociology} 83, 6, 1420--1443.
+\newblock \url{https://doi.org/10.1086/226707}.
+
+\bibitem[Grimm et~al.(2005)]{grimm2005}
+Volker Grimm, Eloy Revilla, Uta Berger, Florian Jeltsch, Wolf M. Mooij,
+Steven F. Railsback, Hans-Hermann Thulke, Jacob Weiner, Thorsten Wiegand,
+and Donald L. DeAngelis. 2005.
+\newblock Pattern-oriented modeling of agent-based complex systems:
+Lessons from ecology.
+\newblock \emph{Science} 310, 5750, 987--991.
+\newblock \url{https://doi.org/10.1126/science.1116681}.
+
+\bibitem[Grimm et~al.(2020)]{grimm2020}
+Volker Grimm, Steven F. Railsback, Christian E. Vincenot, Uta Berger,
+Cara Gallagher, Donald L. DeAngelis, Bruce Edmonds, Jiaqi Ge, Jarl
+Giske, J\"urgen Groeneveld, Alice S. A. Johnston, Alexander Milles,
+Jacob Nabe-Nielsen, J. Gareth Polhill, Viktoriia Radchuk,
+Marie-Sophie Rohw\"ader, Richard A. Stillman, Jan C. Thiele, and
+Daniel Ayll\'on. 2020.
+\newblock The ODD Protocol for Describing Agent-Based and Other
+Simulation Models: A Second Update to Improve Clarity, Replication,
+and Structural Realism.
+\newblock \emph{Journal of Artificial Societies and Social Simulation}
+23, 2, Article 7.
+\newblock \url{https://doi.org/10.18564/jasss.4259}.
+
+\bibitem[Hansen et~al.(2022)]{hansen2022}
+Nikolaus Hansen, Anne Auger, Dimo Brockhoff, and Tea Tu\v{s}ar. 2022.
+\newblock Anytime Performance Assessment in Blackbox Optimization Benchmarking.
+\newblock \emph{IEEE Transactions on Evolutionary Computation} 26, 6, 1293--1305.
+\newblock \url{https://doi.org/10.1109/TEVC.2022.3210897}.
+
+\bibitem[Larooij and T\"ornberg(2026)]{larooij2026}
+Maik Larooij and Petter T\"ornberg. 2026.
+\newblock Validation is the central challenge for generative social
+simulation: A critical review of LLMs in agent-based modeling.
+\newblock \emph{Artificial Intelligence Review} 59, Article 15.
+\newblock \url{https://doi.org/10.1007/s10462-025-11412-6}.
+
+\bibitem[Li et~al.(2025)]{li2025dasman}
+Dai Li, Linzhuo Li, and Huilian Sophie Qiu. 2025.
+\newblock ChatGPT is not A Man but Das Man: Representativeness and
+Structural Consistency of Silicon Samples Generated by Large Language
+Models.
+\newblock arXiv:2507.02919.
+\newblock \url{https://arxiv.org/abs/2507.02919}.
+
+\bibitem[Li et~al.(2026)]{li2026trisim}
+Xinyi Li, Zhiqiang Guo, Qinglang Guo, Hao Jin, Weizhi Ma, and Min Zhang. 2026.
+\newblock Integrating LLM and Diffusion-Based Agents for Social Simulation.
+\newblock arXiv:2510.16366v3.
+\newblock \url{https://arxiv.org/abs/2510.16366}.
+
+\bibitem[Macal and North(2010)]{macal2010}
+Charles M. Macal and Michael J. North. 2010.
+\newblock Tutorial on agent-based modelling and simulation.
+\newblock \emph{Journal of Simulation} 4, 3, 151--162.
+\newblock \url{https://doi.org/10.1057/jos.2010.3}.
+
+\bibitem[Meta(2026)]{metadocs}
+Meta. 2026.
+\newblock Guide to Facebook comments data.
+\newblock Meta Content Library API documentation.
+\newblock \url{https://developers.facebook.com/documentation/meta-content-library/content-library-api/guides/fb-comments}.
+
+\bibitem[Mou et~al.(2024)]{mou2024}
+Xinyi Mou, Zhongyu Wei, and Xuanjing Huang. 2024.
+\newblock Unveiling the Truth and Facilitating Change: Towards
+Agent-based Large-scale Social Movement Simulation.
+\newblock In \emph{Findings of the Association for Computational
+Linguistics: ACL 2024}.
+\newblock \url{https://aclanthology.org/2024.findings-acl.285/}.
+
+\bibitem[Ong et~al.(2025)]{ong2025}
+Isaac Ong, Amjad Almahairi, Vincent Wu, Wei-Lin Chiang, Tianhao
+Wu, Joseph E. Gonzalez, M. Kadous, and Ion Stoica. 2025.
+\newblock RouteLLM: Learning to Route LLMs from Preference Data.
+\newblock In \emph{International Conference on Learning
+Representations}.
+\newblock \url{https://arxiv.org/abs/2406.18665}.
+
+\bibitem[Park et~al.(2023)]{park2023}
+Joon Sung Park, Joseph C. O'Brien, Carrie J. Cai, Meredith Ringel Morris,
+Percy Liang, and Michael S. Bernstein. 2023.
+\newblock Generative Agents: Interactive Simulacra of Human Behavior.
+\newblock In \emph{Proceedings of the 36th Annual ACM Symposium on
+User Interface Software and Technology}.
+\newblock \url{https://doi.org/10.1145/3586183.3606763}.
+
+\bibitem[Robles et~al.(2021)]{robles2021}
+Juan Francisco Robles, Enrique Bermejo, Manuel Chica, and \'{O}scar
+Cord\'{o}n. 2021.
+\newblock Multimodal Evolutionary Algorithms for Easing the Complexity
+of Agent-Based Model Calibration.
+\newblock \emph{Journal of Artificial Societies and Social Simulation}
+24, 3, Article 4.
+\newblock \url{https://doi.org/10.18564/jasss.4606}.
+
+\bibitem[Schelling(1971)]{schelling1971}
+Thomas C. Schelling. 1971.
+\newblock Dynamic Models of Segregation.
+\newblock \emph{Journal of Mathematical Sociology} 1, 2, 143--186.
+\newblock \url{https://doi.org/10.1080/0022250X.1971.9989794}.
+
+\bibitem[Stonedahl et~al.(2011)]{stonedahl2011}
+Forrest Stonedahl, David Anderson, and William Rand. 2011.
+\newblock When Does Simulated Data Match Real Data?
+\newblock In \emph{Proceedings of the Genetic and Evolutionary Computation
+Conference Companion}. 231--232.
+\newblock \url{https://doi.org/10.1145/2001858.2001988}.
+
+\bibitem[Toma\v{s}evi\'c et~al.(2026)]{tomasevic2026}
+Aleksandar Toma\v{s}evi\'c, Darja Cvetkovi\'c, Sara Major, Slobodan
+Maleti\'c, Miroslav An{\dj}elkovi\'c, Ana Vrani\'c, Boris Stupovski,
+Du\v{s}an Vudragovi\'c, Aleksandar Bogojevi\'c, and Marija Mitrovi\'c
+Dankulov. 2026.
+\newblock Towards operational validation of LLM-agent social
+simulations: A replicated study of a Reddit-like technology forum.
+\newblock \emph{EPJ Data Science} 15, Article 72.
+\newblock \url{https://doi.org/10.1140/epjds/s13688-026-00674-x}.
+
+\bibitem[Windrum et~al.(2007)]{windrum2007}
+Paul Windrum, Giorgio Fagiolo, and Alessio Moneta. 2007.
+\newblock Empirical Validation of Agent-Based Models: Alternatives
+and Prospects.
+\newblock \emph{Journal of Artificial Societies and Social Simulation}
+10, 2, Article 8.
+\newblock \url{https://jasss.soc.surrey.ac.uk/10/2/8.html}.
+
+\bibitem[X(2026)]{xdocs}
+X. 2026.
+\newblock Conversation ID.
+\newblock X API documentation.
+\newblock \url{https://docs.x.com/x-api/fundamentals/conversation-id}.
+
+\bibitem[Yang et~al.(2024)]{yang2024}
+Ziyi Yang, Zaibin Zhang, Zirui Zheng, Yuxian Jiang, Ziyue Gan, Zhiyu Wang,
+Zijian Ling, Jinsong Chen, Martz Ma, Bowen Dong, Prateek Gupta,
+Shuyue Hu, Zhenfei Yin, Guohao Li, Xu Jia, Lijun Wang, Bernard Ghanem,
+Huchuan Lu, Chaochao Lu, Wanli Ouyang, Yu Qiao, Philip Torr, and Jing Shao.
+2024.
+\newblock OASIS: Open Agent Social Interaction Simulations with One
+Million Agents.
+\newblock arXiv:2411.11581.
+\newblock \url{https://arxiv.org/abs/2411.11581}.
+
+\bibitem[Ye et~al.(2026)]{ye2026blockbench}
+Furong Ye, Frank Neumann, Thomas B\"ack, and Niki van Stein. 2026.
+\newblock Block-Bench: A Framework for Controllable and Transparent
+Discrete Optimization Benchmarking.
+\newblock In \emph{Proceedings of the Genetic and Evolutionary
+Computation Conference (GECCO '26)}. ACM, 68--77.
+\newblock \url{https://doi.org/10.1145/3795095.3805071}.
+
+\bibitem[Zubiaga et~al.(2016)]{zubiaga2016}
+Arkaitz Zubiaga, Elena Kochkina, Maria Liakata, Rob Procter, and
+Michal Lukasik. 2016.
+\newblock Stance Classification in Rumours as a Sequential Task
+Exploiting the Tree Structure of Social Media Conversations.
+\newblock In \emph{Proceedings of COLING 2016}.
+\newblock \url{https://aclanthology.org/C16-1230/}.
+
+\end{thebibliography}
+\end{document}

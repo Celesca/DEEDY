@@ -4,7 +4,7 @@ DEEDY is an agent-based simulator for social-media discussions. The current GECC
 
 The study compares genetic, random, and coordinate search under the same evaluation budget. It also compares the resulting policy with uniform, fixed-cohort, and entropy-based routing. The pipeline has run end to end on synthetic X and Facebook traces. The empirical study requires approved English-language traces and validation of the reaction codebook.
 
-[GECCO paper draft](3_gecco/draft_paper.latex) · [Research notes](3_gecco/research_notes.md) · [Experiment guide](3_gecco/README.md)
+[GECCO paper draft](3_gecco/draft_paper.tex) · [Research notes](3_gecco/research_notes.md) · [Experiment guide](3_gecco/README.md)
 
 ## Try the pipeline
 
