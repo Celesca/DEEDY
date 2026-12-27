@@ -16,7 +16,7 @@ The GECCO 2027 paper treats the simulator's parameters as a search problem. Evol
 ## Pipeline
 
 1. **Collect.** `1_data-prep/bluesky/bluesky_crawl.py` gathers English posts, reply trees, quotes, reposts and profiles for each topic. See [dataset-bluesky.md](dataset-bluesky.md).
-2. **Label.** `1_data-prep/apify/label_all_comments.py --source bluesky` labels every post's sentiment toward the topic's target. See [labeling.md](labeling.md).
+2. **Label.** `1_data-prep/labeling/label_all_comments.py --source bluesky` labels every post's sentiment toward the topic's target. See [labeling.md](labeling.md).
 3. **Calibrate.** `3_evo-calibration/calibrate.py` runs the multi-objective search over leave-one-topic-out folds. `analyze.py` and `plot_fronts.py` summarize the runs.
 4. **Simulate.** `MiroFish_App/experiments/run_paper_pilot.py` is the public-tier engine that `calibrate.py` drives. Its `SimParams` defaults reproduce the earlier paper's runs.
 
@@ -24,9 +24,12 @@ The GECCO 2027 paper treats the simulator's parameters as a search problem. Evol
 
 | Path | Contents |
 |---|---|
-| `1_data-prep/bluesky/` | The Bluesky crawler, its topic list (`topics.json`) and tests. Crawled data goes to `data/`, which is gitignored |
-| `1_data-prep/apify/` | The sentiment labeler (`label_all_comments.py`), label comparison (`compare_labels.py`), and the archived Thai data and crawler |
-| `1_data-prep/crawl4ai-comments-query/` | Archived Thai Facebook/TikTok crawler and reply trees |
+| `1_data-prep/topics/` | Topic lists, one file per crawl |
+| `1_data-prep/data/` | Output of every crawler and of the labeler. Gitignored |
+| `1_data-prep/labeling/` | The sentiment labeler (`label_all_comments.py`), label comparison (`compare_labels.py`) and the human-labeling tools |
+| `1_data-prep/bluesky/` | The Bluesky crawler and its tests |
+| `1_data-prep/apify/` | The archived Thai data, and the crawler that uses paid Apify Actors |
+| `1_data-prep/crawl4ai-comments-query/` | The Facebook and TikTok crawler, and the archived Thai reply trees |
 | `3_evo-calibration/` | Calibration code, the KOL reaction library, and the results on the Thai data |
 | `MiroFish_App/` | The simulator, the interactive app, and the earlier paper's experiments |
 | `paper_plan/` | Paper sources and literature notes |

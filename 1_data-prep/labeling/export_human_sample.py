@@ -6,7 +6,7 @@ the text, the reply/quote context and the topic's sentiment target. No author, n
 model label. Fill the "human_label" column with positive, neutral, negative or
 irrelevant, using the definitions in docs/labeling.md.
 
-Output (gitignored, holds post text): 1_data-prep/bluesky/data/labels/human_sample.csv
+Output (gitignored, holds post text): data/bluesky/labels/human_sample.csv
 
 Usage:
   python export_human_sample.py                 # 10 per topic, seed 2027
@@ -22,20 +22,20 @@ import random
 from collections import defaultdict
 from pathlib import Path
 
-from label_all_comments import BLUESKY, load_bluesky
+from label_all_comments import BLUESKY, TOPICS, load_bluesky
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--per-topic", type=int, default=10)
     parser.add_argument("--seed", type=int, default=2027)
-    parser.add_argument("--out", default=str(BLUESKY / "data" / "labels" / "human_sample.csv"))
+    parser.add_argument("--out", default=str(BLUESKY / "labels" / "human_sample.csv"))
     args = parser.parse_args()
 
-    topics_path = BLUESKY / "topics.json"
+    topics_path = TOPICS / "bluesky.json"
     target_of = {t["slug"]: t["sentiment_target"] for t in json.loads(topics_path.read_text(encoding="utf-8"))}
     by_topic = defaultdict(list)
-    for row in load_bluesky(BLUESKY / "data", topics_path, []):
+    for row in load_bluesky(BLUESKY, topics_path, []):
         by_topic[row["topic"]].append(row)
 
     rng = random.Random(args.seed)

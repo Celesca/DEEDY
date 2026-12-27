@@ -2,13 +2,11 @@
 
 ```mermaid
 flowchart TD
-    A["Topic & Reference URLs<br>data/topic_ref.json"] --> B["1. Apify Social Comment Scraping<br>apify_crawler.py"]
-    B -->|Facebook, Instagram, TikTok Actors| C["Raw Crawled Comments<br>data/social_comments_crawled.jsonl"]
+    A["Topic & Reference URLs<br>../topics/topics.json"] --> B["1. Apify Social Comment Scraping<br>apify_crawler.py"]
+    B -->|Facebook, Instagram, TikTok Actors| C["Raw Crawled Comments<br>../data/apify/&lt;topics&gt;.jsonl"]
     C --> D["2. Dataset Verification & Quota Audit<br>verify_crawled_comments.py"]
     D -->|Audit Quotas & Shortfalls against Target| E["Verification Report<br>Terminal Console Output"]
-    C --> F["3. LLM Ensemble Marketing Analysis<br>llm_prelabel.py"]
-    F -->|Multi-Model Critique & Synthesis Ensemble| G["Campaign Analysis JSONL<br>data/campaign_sentiment_analysis.jsonl"]
-    F -->|Executive Summary Export| H["Campaign Summary CSV<br>data/campaign_sentiment_summary.csv"]
+    C --> F["3. Sentiment labeling<br>../labeling/"]
 ```
 
 ---
@@ -16,49 +14,37 @@ flowchart TD
 ## 🛠️ Key Pipeline Stages
 
 ### 1. Apify Social Comment Crawler (`apify_crawler.py`)
-Scrapes user comments across social media platforms for targeted marketing campaign topics defined in `data/topic_ref.json`.
+Scrapes user comments across social media platforms for targeted marketing campaign topics defined in a topics file (`--topics`).
 - **Platform Auto-Detection**: Inspects URL patterns to automatically route target links to the appropriate scraper:
   - **Facebook**: `apify/facebook-comments-scraper`
   - **Instagram**: `apify/instagram-comment-scraper`
   - **TikTok**: `clockworks/tiktok-comments-scraper`
 - **Data Normalization & Pydantic Validation**: Sanitizes raw actor payloads (handles nested user metadata, dict/primitive conversion, missing fields) into strict `ExtractedComment` and `SocialPostCommentsResult` schemas.
-- **Topic Comment Cap & Resumable Execution**: Caps comment extraction per topic (default 1,000 comments/topic), deduplicates URLs, and skips already processed topics/posts in `data/social_comments_crawled.jsonl`. Flushes outputs line-by-line as each topic completes.
+- **Topic Comment Cap & Resumable Execution**: Caps comment extraction per topic (default 1,000 comments/topic), deduplicates URLs, and skips already processed topics/posts in the output file. Flushes outputs line-by-line as each topic completes.
 
 ### 2. Dataset Verification & Quota Audit (`verify_crawled_comments.py`)
-Audits scraped comment payloads against campaign expectations defined in `data/topic_ref.json` without extra file writing overhead.
+Audits scraped comment payloads against campaign expectations defined in the topics file (`--topics`) without extra file writing overhead.
 - **Target Quota Verification**: Audits each campaign topic against the 1,000 comment target, displaying detailed status badges (`[OK] MET` vs `[!] NOT MET`).
 - **Shortfall & Coverage Analytics**: Tracks extracted comment counts, shortfalls, and unique scraped reference URLs per topic.
 - **Terminal Console Reporting**: Displays a clean verification report to identify incomplete topics before running LLM analysis.
-
-### 3. LLM Ensemble Marketing & Sentiment Analysis (`llm_prelabel.py`)
-Generates comprehensive marketing campaign insights and sentiment pre-labeling annotations via OpenRouter using an asynchronous Multi-Model Critique & Synthesis Ensemble.
-- **Stage 1: Multi-Model Parallel Critique**:
-  - Concurrently queries 3 critique models per topic using `asyncio.gather`:
-    - `deepseek/deepseek-v4-flash`
-    - `qwen/qwen3.7-flash`
-    - `google/gemini-3.5-flash-lite`
-  - Each critique model evaluates representative comment samples for individual comment sentiment (`Positive`, `Neutral`, `Negative`), public reaction themes, marketing campaign next steps, and operational business adjustments.
-- **Stage 2: Meta-Synthesis**:
-  - Uses `openai/gpt-5.6-terra` as Lead Marketing Strategist & Meta-Summarizer to synthesize all 3 critique reports into a unified consensus analysis.
-- **Exact Sentiment Ratios**: Calculates scaled positive, neutral, and negative comment counts along with percentage distributions matching total topic comments.
-- **Resumable & Dual Output Format**: Saves detailed JSON records to `data/campaign_sentiment_analysis.jsonl` and flattens an executive summary report to `data/campaign_sentiment_summary.csv` (`utf-8-sig` encoding for Excel compatibility).
 
 ---
 
 ## 📁 Repository Structure
 
 ```
-DEEDY/
-├── data/
-│   ├── topic_ref.json                   # Input campaign topics & social reference URLs
-│   ├── social_comments_crawled.jsonl    # Raw scraped social comments from Apify
-│   ├── campaign_sentiment_analysis.jsonl# Full LLM ensemble marketing analysis
-│   └── campaign_sentiment_summary.csv   # Flattened executive summary CSV report
-├── apify_crawler.py                     # Apify comment scraper wrapper & pipeline
-├── verify_crawled_comments.py           # Dataset quota verification & audit tool
-├── llm_prelabel.py                      # Multi-model critique & synthesis analysis engine
-├── .env                                 # API configuration (Apify & OpenRouter keys)
-└── README.md                            # Documentation
+1_data-prep/
+├── topics/topics.json                       # Input: campaign topics & social reference URLs
+├── data/apify/<topics file name>.jsonl      # Output of new crawls (gitignored)
+└── apify/
+    ├── apify_crawler.py                     # Apify comment scraper wrapper & pipeline
+    ├── verify_crawled_comments.py           # Dataset quota verification & audit tool
+    └── data/                                # Archived Thai data, read by the simulator and calibration
+        ├── social_comments_crawled.jsonl    # Raw scraped social comments from Apify
+        ├── comment_sentiment_labels.jsonl   # One label per comment
+        ├── campaign_sentiment_summary_full.csv  # Sentiment shares per campaign (the reference)
+        ├── campaign_sentiment_analysis.jsonl    # Full LLM ensemble marketing analysis
+        └── campaign_sentiment_summary.csv       # First version's shares (80 comments per campaign)
 ```
 
 ---
@@ -69,7 +55,7 @@ DEEDY/
 
 Install Python 3.10+ and required dependencies:
 ```bash
-pip install apify-client pydantic pandas openai tqdm python-dotenv
+pip install apify-client pydantic pandas tqdm python-dotenv
 ```
 
 Set your API keys in the single `.env` at the repository root (see `.env.example`):
@@ -84,24 +70,18 @@ OPENROUTER_API_KEY="your-openrouter-api-key-here"
 
 ### Step 1: Scrape Social Comments via Apify
 ```bash
-python apify_crawler.py
+python apify_crawler.py --topics ../topics/topics.json
 ```
+This costs Apify credit. `--topics` is required so that a bare run cannot pay to crawl the archived topics again. Results go to `1_data-prep/data/apify/topics.jsonl`.
 
 ### Step 2: Verify Scraped Dataset Quotas
 ```bash
-python verify_crawled_comments.py
+python verify_crawled_comments.py --input ../data/apify/topics.jsonl --topics ../topics/topics.json
 ```
 
-### Step 3: Run LLM Ensemble Marketing Analysis (submitted version's reference)
-```bash
-python llm_prelabel.py
-```
+### Step 3: Label the comments
 
-### Step 4: Label every comment (the paper's sentiment reference)
-```bash
-python label_all_comments.py
-```
-Labels every unique comment (verbatim duplicates removed) with `openai/gpt-6-luna-decisions` through the OpenRouter Decisions API. The labels are deterministic. Outputs go to `data/comment_sentiment_labels.jsonl` and `data/campaign_sentiment_summary_full.csv`. Interrupted runs resume. The older `campaign_sentiment_summary.csv` labeled only the first 80 comments per campaign and is kept for sensitivity checks.
+See the [labeling README](../labeling/README.md).
 
 ---
 

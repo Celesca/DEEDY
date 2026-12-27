@@ -1,4 +1,4 @@
-"""Crawl English Bluesky discussion of each topic in topics.json, with cascade structure.
+"""Crawl English Bluesky discussion of each topic in topics/bluesky.json, with cascade structure.
 
 Per topic, five resumable stages:
   1. search   - posts matching the topic queries in its date window (needs login to page)
@@ -7,12 +7,12 @@ Per topic, five resumable stages:
   4. reposts  - who reposted the most-reposted posts
   5. profiles - bio, follower/follow/post counts and account age of every author/reposter
 
-Outputs, per topic, in data/<slug>/:
+Outputs, per topic, in 1_data-prep/data/bluesky/<slug>/:
   posts.jsonl     one row per post: text, timestamps, counts, parent/root/quote links
   reposts.jsonl   one row per (post, reposter)
   profiles.jsonl  one row per account
 Every DID and post URI is replaced by a salted hash (author_id, post_id). The mapping back
-to real URIs/DIDs lives only in data/private/ (gitignored): it is needed to re-crawl and to
+to real URIs/DIDs lives only in data/bluesky/private/ (gitignored): it is needed to re-crawl and to
 honor deletion requests, and must not be shared.
 
 Login: put BSKY_HANDLE and BSKY_APP_PASSWORD (an app password, not the account password)
@@ -44,8 +44,10 @@ from tqdm import tqdm
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
-TOPICS_FILE = HERE / "topics.json"
-DATA = HERE / "data"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from paths import BLUESKY as DATA, TOPICS  # noqa: E402
+
+TOPICS_FILE = TOPICS / "bluesky.json"
 PRIVATE = DATA / "private"
 PUBLIC_APPVIEW = "https://public.api.bsky.app"
 SEARCH_APPVIEW = "https://api.bsky.app"  # serves the first search page without login

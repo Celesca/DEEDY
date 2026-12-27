@@ -1,5 +1,7 @@
+import argparse
 import os
 import json
+from pathlib import Path
 from typing import List, Dict, Any, Optional
 from pydantic import BaseModel, Field
 from apify_client import ApifyClient
@@ -12,6 +14,9 @@ import sys
 # Ensure UTF-8 output encoding for Windows terminal compatibility
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from paths import APIFY  # noqa: E402
 
 # ==========================================
 # 1. Pydantic Output Schemas
@@ -404,16 +409,22 @@ class ApifySocialCommentCrawler:
 # ==========================================
 
 if __name__ == "__main__":
-    crawler = ApifySocialCommentCrawler()
+    parser = argparse.ArgumentParser(description="Crawl comments with paid Apify Actors. Reruns skip saved posts.")
+    # Required, so that a bare run cannot pay to crawl the archived Thai topics again.
+    parser.add_argument("--topics", type=Path, required=True,
+                        help='JSON list of {"topic", "ref": [urls]}, e.g. ../topics/topics.json')
+    parser.add_argument("--output", type=Path, help="default: 1_data-prep/data/apify/<topics file name>.jsonl")
+    args = parser.parse_args()
 
-    ref_file_path = "./data/topic_ref.json"
-    output_file = "./data/social_comments_crawled.jsonl"
+    ref_file_path = str(args.topics)
+    output_file = str(args.output or APIFY / f"{args.topics.stem}.jsonl")
 
     if not os.path.exists(ref_file_path):
         print(f"[!] Reference file not found: {ref_file_path}")
         exit(1)
 
-    os.makedirs(os.path.dirname(output_file), exist_ok=True)
+    crawler = ApifySocialCommentCrawler()
+    Path(output_file).parent.mkdir(parents=True, exist_ok=True)
 
     # Check existing dataset to enable resuming and URL-level deduplication
     crawled_urls = set()

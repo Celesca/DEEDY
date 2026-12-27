@@ -15,7 +15,7 @@ Where it lives:
 
 - `1_data-prep/apify/data/`: the crawled comments (`social_comments_crawled.jsonl`), the labels (`comment_sentiment_labels.jsonl`) and the per-campaign shares (`campaign_sentiment_summary_full.csv`).
 - `1_data-prep/crawl4ai-comments-query/output/replies/`: the reply trees.
-- The crawlers next to them (Apify actors, and the browser-based Facebook and TikTok collectors) are no longer maintained.
+- The crawlers next to them no longer write to these folders. New crawls go to `1_data-prep/data/`.
 
 ## Calibration results on this dataset
 

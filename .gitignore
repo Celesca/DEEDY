@@ -7,9 +7,9 @@
 # third-party papers (copyrighted PDFs)
 paper_plan/refs/*.pdf
 
-# Bluesky crawl output: user text and bios (public repo; Bluesky requires honoring deletions).
-# Share with the team privately. data/private/ holds the real URIs/DIDs and the hashing salt.
-1_data-prep/bluesky/data/
+# Crawl output and labels: user text and bios (public repo; Bluesky requires honoring deletions).
+# Share with the team privately. data/bluesky/private/ holds the real URIs/DIDs and the hashing salt.
+1_data-prep/data/
 
 # Python bytecode
 __pycache__/

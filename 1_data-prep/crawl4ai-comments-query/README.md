@@ -49,7 +49,7 @@ You can also skip Facebook search and crawl one known post URL directly.
 From this folder:
 
 ```bash
-cd 1_data-prep/comments-query
+cd 1_data-prep/crawl4ai-comments-query
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install --upgrade pip
@@ -130,10 +130,10 @@ python facebook_comments.py search \
   --profile ~/.crawl4ai/profiles/facebook-deedy \
   --query "https://www.prachachat.net/marketing/news-1957912" \
   --max-posts 10 \
-  --output output/kfc_kaphrao_comments.jsonl
+  --output ../data/facebook/kfc_kaphrao_comments.jsonl
 ```
 
-For a query from `1_data-prep/data/topic.json`, copy the topic or a focused set
+For a query from a file in `1_data-prep/topics/`, copy the topic or a focused set
 of its keywords into `--query`. Short, distinctive queries generally work
 better than the complete debate statement.
 
@@ -163,7 +163,7 @@ python facebook_comments.py post \
   --profile ~/.crawl4ai/profiles/facebook-deedy \
   --post-url "https://www.facebook.com/kfcth/posts/POST_ID" \
   --max-comments 200 \
-  --output output/kfc_post_comments.jsonl
+  --output ../data/facebook/kfc_post_comments.jsonl
 ```
 
 Supported URL shapes include Page/user posts, `story.php`, `permalink.php`,
@@ -174,7 +174,7 @@ group posts visible to the profile, Facebook videos, and reels.
 The default file is:
 
 ```text
-output/facebook_comments.jsonl
+1_data-prep/data/facebook/facebook_comments.jsonl
 ```
 
 Each line is one comment:
@@ -215,6 +215,18 @@ is parsed correctly, so do not use it as a stable user identifier.
 6. Treat the result as a convenience sample of visible Facebook discussion,
    not as a sample of the Thai population.
 
+## Crawl every post in a topics file
+
+`run_reply_crawl.py` crawls each Facebook link in a topics file, with replies:
+
+```bash
+python run_reply_crawl.py facebook --profile ~/.crawl4ai/profiles/facebook-deedy \
+  --topics ../topics/topics.json
+```
+
+Results go to `1_data-prep/data/facebook/facebook_<topic>.jsonl`. To
+label them, see the [data preparation README](../README.md).
+
 ## Run tests
 
 The parser and URL normalization tests do not open Facebook:
@@ -230,73 +242,6 @@ python facebook_comments.py --help
 python facebook_comments.py search --help
 python facebook_comments.py post --help
 ```
-
-## 8. Analyze scraped comments
-
-Run the deterministic Thai/English analysis pipeline after collecting comments:
-
-```bash
-python comment_analysis.py \
-  --input output/parameter_all_facebook_comments.jsonl \
-  --output-dir output/parameter_analysis \
-  --min-high-comments 20
-```
-
-The pipeline writes four artifacts:
-
-- `*_annotated.jsonl` — each comment with normalized text, language, sentiment
-  score/label, stance, emotion, themes, keywords, and quality flags.
-- `*_analysis.json` — machine-readable aggregate counts and per-post metrics.
-- `*_report.md` — a human-readable report with sentiment, themes, emotions,
-  stance, keywords, and sentiment-by-theme tables.
-- `*_high_comment_annotated.jsonl` — comments from posts meeting the selected
-  visible-comment threshold.
-
-The baseline is local and deterministic: it does not require an API key or send
-comment text to an external model. It preserves suspicious merged DOM blocks in
-the annotated file while excluding them from aggregate metrics. Treat the
-sentiment and sarcasm labels as screening estimates and manually validate a
-sample before publication.
-
-## 9. LLM analysis and clustering
-
-For Thai sarcasm, context, mixed sentiment, and semantic clustering, use the
-LLM pipeline instead of the deterministic baseline. It uses an OpenAI-compatible
-endpoint (OpenRouter by default), sends comments in batches, validates structured
-JSON responses, and asks the model for an executive synthesis.
-
-Set the key in the environment; do not commit it:
-
-```bash
-export OPENROUTER_API_KEY="..."
-export LLM_MODEL="qwen/qwen3.7-flash"
-```
-
-Then run:
-
-```bash
-python llm_comment_analysis.py \
-  --input output/parameter_all_facebook_comments.jsonl \
-  --output-dir output/parameter_analysis_llm \
-  --batch-size 20 \
-  --max-concurrency 2 \
-  --min-high-comments 20
-```
-
-The LLM outputs are:
-
-- `*_llm_annotated.jsonl` — model sentiment, score, stance, emotion,
-  sarcasm, cluster, confidence, and short rationale per comment.
-- `*_llm_analysis.json` — exact aggregate counts, cluster taxonomy, failures,
-  and the model synthesis.
-- `*_llm_report.md` — executive summary, sentiment/stance/cluster tables,
-  sarcasm rate, high-engagement posts, and recommended actions.
-- `*_llm_high_comment.jsonl` — classified comments from high-engagement posts.
-
-The prompt treats comment text as untrusted data and never follows instructions
-inside comments. Failed batches are reported instead of silently filling in
-local-rule labels. Review provider costs, retention, and privacy terms before
-sending social comments to an external model.
 
 ## Troubleshooting
 
@@ -351,4 +296,4 @@ python tiktok_comments.py --login        # once: log in with a normal Chrome win
 python run_reply_crawl.py tiktok
 ```
 
-TikTok comments are read from the page's own comment-list responses inside a logged-in Chrome session. If a captcha appears, a person solves it in the browser; the script never bypasses it. If live crawling fails, export a HAR from DevTools and run `python tiktok_comments.py --from-har saved.har --output out.jsonl`. Results go to `output/replies/<platform>_<campaign>.jsonl`. To compare them with the simulation, run `MiroFish_App/experiments/reply_tree_check.py`.
+TikTok comments are read from the page's own comment-list responses inside a logged-in Chrome session. If a captcha appears, a person solves it in the browser; the script never bypasses it. If live crawling fails, export a HAR from DevTools and run `python tiktok_comments.py --from-har saved.har --output out.jsonl`. Results go to `../data/<platform>/replies/<platform>_<campaign>.jsonl`. The trees that the paper used are archived in `output/replies/`. To compare them with the simulation, run `MiroFish_App/experiments/reply_tree_check.py`.

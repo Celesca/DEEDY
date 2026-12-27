@@ -1,23 +1,23 @@
 """Label the sentiment of every crawled comment or post through OpenRouter.
 
 Three sources:
-- thai (default): the archived Thai campaign comments in data/social_comments_crawled.jsonl.
-- bluesky: every post in 1_data-prep/bluesky/data/<topic>/posts.jsonl. Each topic's
-  sentiment target comes from 1_data-prep/bluesky/topics.json; posts are labeled
+- thai (default): the archived Thai campaign comments in apify/data/social_comments_crawled.jsonl.
+- bluesky: every post in data/bluesky/<topic>/posts.jsonl. Each topic's
+  sentiment target comes from topics/bluesky.json; posts are labeled
   toward that target, with a fourth label, "irrelevant", for posts that are not about
   the topic. A reply carries its parent's text as context, and a quote the text of the
   post it quotes when that post was crawled. Posts with no text are
   not labeled and do not count toward the ratios; they stay in the cascade.
 - facebook: comments crawled by run_reply_crawl.py --topics. Topics come from --topics-file
-  (default data/topic_v2.json); an entry may add "sentiment_target" (default: the topic
+  (default topics/topics.json); an entry may add "sentiment_target" (default: the topic
   name) and "background". Labels: positive, negative, neutral, not_related. A reply
   carries its parent's text as context. Sticker- or GIF-only comments are not labeled.
 
 Outputs (resumable; rerun to fill gaps). Rows hold no author or text.
-- thai:    data/comment_sentiment_labels.jsonl and data/campaign_sentiment_summary_full.csv
-- bluesky: 1_data-prep/bluesky/data/labels/post_sentiment_labels.jsonl and
-           1_data-prep/bluesky/data/labels/topic_sentiment_summary.csv (gitignored)
-- facebook: labels/ next to the crawl output (gitignored): comment_sentiment_labels.jsonl,
+- thai:    apify/data/comment_sentiment_labels.jsonl and campaign_sentiment_summary_full.csv
+- bluesky: data/bluesky/labels/post_sentiment_labels.jsonl and
+           data/bluesky/labels/topic_sentiment_summary.csv (gitignored)
+- facebook: data/facebook/labels/ (gitignored): comment_sentiment_labels.jsonl,
            topic_sentiment_summary.csv, and comments_labeled.csv, which joins text and
            label for reading in Excel.
 The summary CSV has the same ratio columns for every source; for bluesky and facebook
@@ -50,9 +50,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
 
-DATA = Path(__file__).parent / "data"
-BLUESKY = Path(__file__).resolve().parents[1] / "bluesky"
-CRAWL4AI = Path(__file__).resolve().parents[1] / "crawl4ai-comments-query"
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from paths import BLUESKY, CRAWL4AI, FACEBOOK, THAI_ARCHIVE, TOPICS  # noqa: E402
+
 DEFAULT_MODEL = "openai/gpt-6-luna-decisions"
 URL_RE = re.compile(r"(?i)\b(?:https?://|www\.)\S+")
 MENTION_RE = re.compile(r"(?<!\w)@[A-Za-z0-9_.-]+")
@@ -470,7 +470,7 @@ def main() -> None:
     parser.add_argument("--labels", type=Path)
     parser.add_argument("--summary", type=Path)
     parser.add_argument("--topic", action="append", default=[], help="bluesky and facebook: only this topic slug (repeatable)")
-    parser.add_argument("--topics-file", type=Path, default=DATA / "topic_v2.json",
+    parser.add_argument("--topics-file", type=Path, default=TOPICS / "topics.json",
                         help="facebook: the topics JSON given to run_reply_crawl.py")
     parser.add_argument("--limit", type=int, help="label at most this many pending items per topic (for trials)")
     parser.add_argument("--model", default=os.environ.get("LABEL_MODEL_NAME") or DEFAULT_MODEL)
@@ -482,19 +482,19 @@ def main() -> None:
 
     if args.source == "thai":
         spec = THAI
-        comments = load_comments(args.input or DATA / "social_comments_crawled.jsonl")
-        labels_path = args.labels or DATA / "comment_sentiment_labels.jsonl"
-        summary_path = args.summary or DATA / "campaign_sentiment_summary_full.csv"
+        comments = load_comments(args.input or THAI_ARCHIVE / "social_comments_crawled.jsonl")
+        labels_path = args.labels or THAI_ARCHIVE / "comment_sentiment_labels.jsonl"
+        summary_path = args.summary or THAI_ARCHIVE / "campaign_sentiment_summary_full.csv"
     elif args.source == "facebook":
         spec = FACEBOOK_SPEC
-        data_dir = args.input or CRAWL4AI / "output" / args.topics_file.stem
+        data_dir = args.input or FACEBOOK
         comments = load_facebook(data_dir, args.topics_file, args.topic)
         labels_path = args.labels or data_dir / "labels" / "comment_sentiment_labels.jsonl"
         summary_path = args.summary or data_dir / "labels" / "topic_sentiment_summary.csv"
     else:
         spec = BLUESKY_SPEC
-        data_dir = args.input or BLUESKY / "data"
-        comments = load_bluesky(data_dir, BLUESKY / "topics.json", args.topic)
+        data_dir = args.input or BLUESKY
+        comments = load_bluesky(data_dir, TOPICS / "bluesky.json", args.topic)
         labels_path = args.labels or data_dir / "labels" / "post_sentiment_labels.jsonl"
         summary_path = args.summary or data_dir / "labels" / "topic_sentiment_summary.csv"
 

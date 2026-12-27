@@ -3,5 +3,3 @@ local-profile/
 __pycache__/
 *.pyc
 .tiktok-profile/
-# v2 crawl output: user comments (public repo)
-output/topic_v2/

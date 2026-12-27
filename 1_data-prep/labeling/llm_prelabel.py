@@ -1,6 +1,8 @@
 import asyncio
 import json
 import os
+import sys
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import pandas as pd
@@ -8,6 +10,9 @@ from dotenv import load_dotenv
 from openai import AsyncOpenAI
 from pydantic import BaseModel, Field
 from tqdm.asyncio import tqdm
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from paths import THAI_ARCHIVE  # noqa: E402
 
 load_dotenv()
 
@@ -116,8 +121,8 @@ Output strictly valid JSON matching this schema:
 # ==========================================
 
 def load_scraped_comments(
-    jsonl_path: str = "./data/social_comments_crawled.jsonl",
-    csv_path: str = "./data/social_comments_crawled.csv"
+    jsonl_path: str = str(THAI_ARCHIVE / "social_comments_crawled.jsonl"),
+    csv_path: str = str(THAI_ARCHIVE / "social_comments_crawled.csv")
 ) -> Dict[str, List[Dict[str, Any]]]:
     """Loads scraped social comments grouped by topic from JSONL or CSV file."""
     comments_by_topic: Dict[str, List[Dict[str, Any]]] = {}
@@ -319,9 +324,9 @@ Please synthesize the final comprehensive JSON output.
 # ==========================================
 
 async def main():
-    comments_file = "./data/social_comments_crawled.jsonl"
-    output_jsonl = "./data/campaign_sentiment_analysis.jsonl"
-    output_csv = "./data/campaign_sentiment_summary.csv"
+    comments_file = str(THAI_ARCHIVE / "social_comments_crawled.jsonl")
+    output_jsonl = str(THAI_ARCHIVE / "campaign_sentiment_analysis.jsonl")
+    output_csv = str(THAI_ARCHIVE / "campaign_sentiment_summary.csv")
 
     comments_map = load_scraped_comments(jsonl_path=comments_file)
     if not comments_map:

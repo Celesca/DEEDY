@@ -1,7 +1,12 @@
+import argparse
 import json
 import os
 import sys
+from pathlib import Path
 from typing import Dict, List, Any, Set
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from paths import THAI_ARCHIVE  # noqa: E402
 
 # Ensure UTF-8 output encoding for Windows terminal compatibility
 if hasattr(sys.stdout, "reconfigure"):
@@ -9,22 +14,17 @@ if hasattr(sys.stdout, "reconfigure"):
 
 
 def verify_crawled_comments(
-    jsonl_path: str = "./data/social_comments_crawled.jsonl",
-    topic_ref_path: str = "./data/topic_ref.json",
+    jsonl_path: str,
+    topic_ref_path: str,
     target_quota: int = 1000
 ) -> Dict[str, Any]:
     """
     Verifies the scraped comments dataset against topic expectations (target_quota per topic).
     Audits comment counts, shortfalls, and reference URLs without writing CSV files.
     """
-    # Check fallback input file paths if default doesn't exist
     if not os.path.exists(jsonl_path):
-        alt_path = "./data/social_comments_crawled.json"
-        if os.path.exists(alt_path):
-            jsonl_path = alt_path
-        else:
-            print(f"[!] Input file not found at '{jsonl_path}'.")
-            return {}
+        print(f"[!] Input file not found at '{jsonl_path}'.")
+        return {}
 
     print(f"[*] Reading scraped data from: {jsonl_path}")
     raw_records: List[Dict[str, Any]] = []
@@ -145,4 +145,8 @@ def verify_crawled_comments(
 
 
 if __name__ == "__main__":
-    verify_crawled_comments()
+    parser = argparse.ArgumentParser(description="Audit an Apify crawl; defaults to the archived Thai crawl.")
+    parser.add_argument("--input", default=str(THAI_ARCHIVE / "social_comments_crawled.jsonl"))
+    parser.add_argument("--topics", required=True, help="the topics JSON the crawl was given")
+    args = parser.parse_args()
+    verify_crawled_comments(args.input, args.topics)

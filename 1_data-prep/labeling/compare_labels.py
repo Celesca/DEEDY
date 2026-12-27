@@ -5,8 +5,8 @@ Reports Cohen's kappa and raw agreement on comments both files label, the
 confusion matrix, and each campaign's sentiment shares with the
 Jensen-Shannon distance between them (the f1 metric, base-2, square-rooted).
 
-  python compare_labels.py data/comment_sentiment_labels.jsonl \
-      data/comment_sentiment_labels_<tag>.jsonl
+  python compare_labels.py ../apify/data/comment_sentiment_labels.jsonl \
+      ../apify/data/comment_sentiment_labels_<tag>.jsonl
 """
 
 from __future__ import annotations

@@ -36,8 +36,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from paths import TIKTOK  # noqa: E402
+
 DEFAULT_PROFILE = Path(__file__).resolve().parent / ".tiktok-profile"
-DEFAULT_OUTPUT = Path(__file__).resolve().parent / "output" / "tiktok_comments.jsonl"
+DEFAULT_OUTPUT = TIKTOK / "tiktok_comments.jsonl"
 COMMENT_API = re.compile(r"/api/comment/list(?:/reply)?/")
 MORE_REPLIES = re.compile(r"(view|see)\s+\d*\s*(more\s+)?repl|ดูการตอบกลับ|ดู\s*\d+\s*การตอบกลับ", re.IGNORECASE)
 CAPTCHA_SELECTOR = '[id*="captcha"], [class*="captcha"]'

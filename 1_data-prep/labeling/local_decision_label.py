@@ -26,7 +26,7 @@ import sys
 import time
 from pathlib import Path
 
-from label_all_comments import BLUESKY_SPEC, render, topic_header
+from label_all_comments import BLUESKY_SPEC, TOPICS, render, topic_header
 
 SPEC = BLUESKY_SPEC
 QID = "c0"
@@ -102,8 +102,8 @@ def main() -> None:
     parser.add_argument("--model-dir", type=Path)
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
-    parser.add_argument("--topics", type=Path, default=Path(__file__).resolve().parent.parent / "bluesky" / "topics.json",
-                        help="topics.json with each topic's sentiment target and background")
+    parser.add_argument("--topics", type=Path, default=TOPICS / "bluesky.json",
+                        help="JSON file with each topic's sentiment target and background")
     parser.add_argument("--batch-size", type=int, default=8, help="posts per forward pass (darwin)")
     parser.add_argument("--dry-run", action="store_true", help="print the first request and exit")
     args = parser.parse_args()

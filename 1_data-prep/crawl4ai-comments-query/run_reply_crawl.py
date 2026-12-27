@@ -2,8 +2,9 @@
 
 Reads posts/<platform>_posts_by_campaign.tsv (campaign, post URL, comment count)
 and calls facebook_comments.py or tiktok_comments.py for each post. Outputs go
-to output/replies/<platform>_<campaign-slug>.jsonl, ready for
-MiroFish_App/experiments/reply_tree_check.py.
+to ../data/<platform>/replies/<platform>_<campaign-slug>.jsonl, ready for
+MiroFish_App/experiments/reply_tree_check.py. The paper's own crawl is archived in
+output/replies/ and is never written to.
 
 Usage:
   python run_reply_crawl.py tiktok
@@ -11,8 +12,8 @@ Usage:
   python run_reply_crawl.py facebook --profile ... --dry-run   # print commands only
 
 With --topics, posts come from a JSON file of {"topic", "ref": [urls]} entries
-instead, and outputs go to output/<file name>/:
-  python run_reply_crawl.py facebook --profile ... --topics ../apify/data/topic_v2.json
+instead, and outputs go to ../data/<platform>/:
+  python run_reply_crawl.py facebook --profile ... --topics ../topics/topics.json
 """
 
 from __future__ import annotations
@@ -24,6 +25,9 @@ import subprocess
 import sys
 from pathlib import Path
 from urllib.parse import urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from paths import DATA  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 SLUGS = {"วิ่งแลกแว่น | Top Charoen": "top-charoen", "ไทยช่วยไทยพลัส": "thai-chuai-thai-plus"}
@@ -60,10 +64,10 @@ def main() -> int:
         parser.error("--profile is required for facebook")
 
     if args.topics:
-        out_dir = HERE / "output" / args.topics.stem
+        out_dir = DATA / args.platform
         rows = topic_rows(args.topics, args.platform)
     else:
-        out_dir = HERE / "output" / "replies"
+        out_dir = DATA / args.platform / "replies"
         rows = [tuple(line.split("\t")[:2]) for line in (HERE / "posts" / f"{args.platform}_posts_by_campaign.tsv")
                 .read_text(encoding="utf-8").splitlines() if line.strip()]
     out_dir.mkdir(parents=True, exist_ok=True)

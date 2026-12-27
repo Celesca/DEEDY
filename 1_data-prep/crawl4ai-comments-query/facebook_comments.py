@@ -23,8 +23,11 @@ from pathlib import Path
 from typing import Any, Iterable
 from urllib.parse import parse_qsl, quote_plus, urlencode, urljoin, urlsplit, urlunsplit
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from paths import FACEBOOK  # noqa: E402
+
 FACEBOOK_ORIGIN = "https://www.facebook.com"
-DEFAULT_OUTPUT = Path(__file__).resolve().parent / "output" / "facebook_comments.jsonl"
+DEFAULT_OUTPUT = FACEBOOK / "facebook_comments.jsonl"
 
 POST_PATH_PATTERNS = (
     re.compile(r"/[^/?#]+/posts/[^/?#]+", re.IGNORECASE),

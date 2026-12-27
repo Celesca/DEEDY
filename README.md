@@ -21,7 +21,7 @@ The evaluation covers five Thai campaigns (Parameter Gelato, KFC Bucket Ware, MK
 
 | Path | Contents |
 |---|---|
-| [`1_data-prep/`](1_data-prep/) | Comment collection (Apify, crawl4ai), cleaning, and sentiment labeling |
+| [`1_data-prep/`](1_data-prep/) | Comment collection (Crawl4AI, Bluesky, Apify) and sentiment labeling |
 | [`MiroFish_App/`](MiroFish_App/) | **The current application**: backend, frontend, and the paper experiments in [`experiments/`](MiroFish_App/experiments/) |
 | [`MiroFish_App/result_rerun/`](MiroFish_App/result_rerun/) | **Outputs reported in the paper**: Experiments 1–5 and the judge with Qwen3.5 Flash and the full-corpus reference, plus contrasts and reliability |
 | [`MiroFish_App/result_fullref/`](MiroFish_App/result_fullref/) | Non-generative sweep (Table V) and reply-tree comparison, seeded from the full-corpus reference |
@@ -92,7 +92,7 @@ Add `--summary <csv>` to `paired_contrast_ci` to rescore every run against a dif
 The paper's reference labels every unique comment with `openai/gpt-6-luna-decisions` through the OpenRouter Decisions API. The labels are deterministic, and the labeler comes from neither generator's model family:
 
 ```sh
-python 1_data-prep/apify/label_all_comments.py     # resumable; writes campaign_sentiment_summary_full.csv
+python 1_data-prep/labeling/label_all_comments.py     # resumable; writes campaign_sentiment_summary_full.csv
 ```
 
 To regenerate every reference-dependent number in the paper without calling a model, first rerun the non-generative sweep, because its population is seeded from the reference:
@@ -105,7 +105,7 @@ python -m experiments.rescore_reference --summary ../1_data-prep/apify/data/camp
 python -m experiments.paired_contrast_ci --summary ../1_data-prep/apify/data/campaign_sentiment_summary_full.csv --out result_fullref/paired_contrast_ci.csv
 ```
 
-The first version's reference, an ensemble that labeled only the first 80 comments per campaign ([`llm_prelabel.py`](1_data-prep/apify/llm_prelabel.py)), is kept in `campaign_sentiment_summary.csv` for sensitivity checks.
+The first version's reference, an ensemble that labeled only the first 80 comments per campaign ([`llm_prelabel.py`](1_data-prep/labeling/llm_prelabel.py)), is kept in `campaign_sentiment_summary.csv` for sensitivity checks.
 
 ## Limitations
 

@@ -42,7 +42,7 @@ Topics were chosen as globally discussed events with enough English posts, mixin
 
 Of the posts, 27,576 came from search, 24,539 from reply trees and 10,114 from quotes. 97% are tagged English. Thread and quote posts are not language-filtered, so a few are in other languages. 1,829 posts (2.9%) have no text: they hold only an image, a video or a link.
 
-The search queries for each topic are in [`1_data-prep/bluesky/topics.json`](../1_data-prep/bluesky/topics.json).
+The search queries for each topic are in [`1_data-prep/topics/bluesky.json`](../1_data-prep/topics/bluesky.json).
 
 ## How it was collected
 
@@ -64,11 +64,11 @@ python bluesky_crawl.py crawl --topic <slug>  # one topic
 python bluesky_crawl.py summary               # per-topic counts
 ```
 
-To add a topic, add an entry to `topics.json`. The crawler skips work it has already done.
+To add a topic, add an entry to `1_data-prep/topics/bluesky.json`. The crawler skips work it has already done.
 
 ## Files
 
-Each topic has its own folder, `1_data-prep/bluesky/data/<slug>/`:
+Each topic has its own folder, `1_data-prep/data/bluesky/<slug>/`:
 
 **`posts.jsonl`**, one row per post:
 
