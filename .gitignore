@@ -1,2 +1,21 @@
 .claude/
 .env
+
+# Crawl output and labels: user text and bios (public repo; Bluesky requires honoring deletions).
+# Share with the team privately. data/bluesky/private/ holds the real URIs/DIDs and the hashing salt.
+1_data-prep/data/
+
+# Python bytecode
+__pycache__/
+*.pyc
+
+# HPC job scripts: tied to one account, not usable by the team
+*.sbatch
+
+# Session handoff notes
+HANDOFF.md
+
+# Local leftovers of folders that live on the gecco/evo-calibration branch
+/3_evo-calibration/
+/MiroFish_App/
+/paper_plan/

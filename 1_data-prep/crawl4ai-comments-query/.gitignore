@@ -1,0 +1,5 @@
+.venv/
+local-profile/
+__pycache__/
+*.pyc
+.tiktok-profile/

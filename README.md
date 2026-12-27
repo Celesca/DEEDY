@@ -36,6 +36,7 @@ Add `--plan` to preview the number of calls and estimated cost. The [experiment 
 | --- | --- |
 | [`3_gecco/`](3_gecco/) | GECCO paper, research notes, CLI, synthetic fixture, and tests |
 | [`backend/`](backend/) | Trace adapters, simulation, OpenRouter client, optimization, metrics, and replay |
+| [`1_data-prep/`](1_data-prep/) | Crawlers for Facebook, TikTok and Bluesky, and sentiment labeling |
 | [`archive/`](archive/) | Part 1 documentation, the original data-preparation pipeline, and the earlier MiroFish fork |
 | [`MiroFish_App/`](MiroFish_App/) | Part 1 application, Thai campaign experiments, and their outputs |
 | [`docs/part1/`](docs/part1/) | Part 1 paper and supporting material |
