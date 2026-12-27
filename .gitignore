@@ -15,7 +15,5 @@ __pycache__/
 # Session handoff notes
 HANDOFF.md
 
-# Local leftovers of folders that live on the gecco/evo-calibration branch
-/3_evo-calibration/
-/MiroFish_App/
-/paper_plan/
+# Local browser tool logs
+.gstack/
