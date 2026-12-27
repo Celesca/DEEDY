@@ -10,7 +10,7 @@ Output (gitignored, holds post text): data/bluesky/labels/human_sample.csv
 
 Usage:
   python export_human_sample.py                 # 10 per topic, seed 2027
-  python export_human_sample.py --per-topic 15 --seed 7
+  python export_human_sample.py --per-topic 40 --seed 2028 --exclude human_sample.csv --out human_sample_2.csv
 """
 
 from __future__ import annotations
@@ -30,13 +30,19 @@ def main() -> None:
     parser.add_argument("--per-topic", type=int, default=10)
     parser.add_argument("--seed", type=int, default=2027)
     parser.add_argument("--out", default=str(BLUESKY / "labels" / "human_sample.csv"))
+    parser.add_argument("--exclude", nargs="*", type=Path, default=[], help="earlier sample CSVs whose posts must not be drawn again")
     args = parser.parse_args()
 
     topics_path = TOPICS / "bluesky.json"
     target_of = {t["slug"]: t["sentiment_target"] for t in json.loads(topics_path.read_text(encoding="utf-8"))}
+    used = set()
+    for path in args.exclude:
+        with path.open(encoding="utf-8-sig", newline="") as f:
+            used |= {r["key"] for r in csv.DictReader(f)}
     by_topic = defaultdict(list)
     for row in load_bluesky(BLUESKY, topics_path, []):
-        by_topic[row["topic"]].append(row)
+        if row["key"] not in used:
+            by_topic[row["topic"]].append(row)
 
     rng = random.Random(args.seed)
     sample = []
