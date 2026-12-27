@@ -1,6 +1,6 @@
 """Label the sentiment of every crawled comment or post through OpenRouter.
 
-Two sources:
+Three sources:
 - thai (default): the archived Thai campaign comments in data/social_comments_crawled.jsonl.
 - bluesky: every post in 1_data-prep/bluesky/data/<topic>/posts.jsonl. Each topic's
   sentiment target comes from 1_data-prep/bluesky/topics.json; posts are labeled
@@ -8,19 +8,28 @@ Two sources:
   the topic. A reply carries its parent's text as context, and a quote the text of the
   post it quotes when that post was crawled. Posts with no text are
   not labeled and do not count toward the ratios; they stay in the cascade.
+- facebook: comments crawled by run_reply_crawl.py --topics. Topics come from --topics-file
+  (default data/topic_v2.json); an entry may add "sentiment_target" (default: the topic
+  name) and "background". Labels: positive, negative, neutral, not_related. A reply
+  carries its parent's text as context. Sticker- or GIF-only comments are not labeled.
 
 Outputs (resumable; rerun to fill gaps). Rows hold no author or text.
 - thai:    data/comment_sentiment_labels.jsonl and data/campaign_sentiment_summary_full.csv
 - bluesky: 1_data-prep/bluesky/data/labels/post_sentiment_labels.jsonl and
            1_data-prep/bluesky/data/labels/topic_sentiment_summary.csv (gitignored)
-The summary CSV has the same ratio columns for both sources; for bluesky the ratios
-are over relevant posts only.
+- facebook: labels/ next to the crawl output (gitignored): comment_sentiment_labels.jsonl,
+           topic_sentiment_summary.csv, and comments_labeled.csv, which joins text and
+           label for reading in Excel.
+The summary CSV has the same ratio columns for every source; for bluesky and facebook
+the ratios are over relevant items only.
 
 Usage:
   python label_all_comments.py                                    # thai: label + summarize
   python label_all_comments.py --source bluesky --dry-run         # plan only, no API calls
   python label_all_comments.py --source bluesky --topic jaguar-copy-nothing --limit 50
   python label_all_comments.py --source bluesky --summarize-only  # no API calls
+  python label_all_comments.py --source facebook --limit 50       # trial on 50 comments
+  python label_all_comments.py --source facebook                  # everything
 """
 
 from __future__ import annotations
@@ -43,9 +52,15 @@ from threading import Lock
 
 DATA = Path(__file__).parent / "data"
 BLUESKY = Path(__file__).resolve().parents[1] / "bluesky"
+CRAWL4AI = Path(__file__).resolve().parents[1] / "crawl4ai-comments-query"
 DEFAULT_MODEL = "openai/gpt-6-luna-decisions"
 URL_RE = re.compile(r"(?i)\b(?:https?://|www\.)\S+")
 MENTION_RE = re.compile(r"(?<!\w)@[A-Za-z0-9_.-]+")
+# Whole lines of Facebook interface text that the crawler leaves in a comment.
+FACEBOOK_UI_LINE = re.compile(
+    r"GIPHY|media\.tenor\.com|แฟนหน้าใหม่|เนื้อหาที่สร้างโดย AI|ดูต้นฉบับ \(.*\)"
+    r"|วัน\S+ที่ \d+ \S+ \d{4} เวลา \d+:\d+ น\."
+)
 
 
 @dataclass(frozen=True)
@@ -102,6 +117,33 @@ Read sarcasm and irony by intent, not surface words. Emoji-only posts count by t
 Return one JSON object {"labels": [{"id": <id>, "sentiment": "positive|neutral|negative|irrelevant"}, ...]} covering every id, and nothing else.""",
     instructions="Attitude of post [{qid}] toward the sentiment target, or irrelevant if it is not about the topic. "
                  "Read a reply or quote in the context of the text it answers or quotes; judge sarcasm by intent.",
+)
+
+
+FACEBOOK_SPEC = Spec(
+    prompt_version="deedy-facebook-sentiment-v3",
+    criteria={
+        "positive": "approval, praise, enjoyment, excitement or support toward the target",
+        "negative": "criticism, disappointment, mockery, anger or distrust toward the target",
+        "neutral": "about the topic but no clear attitude toward the target: questions, facts, suggestions or "
+                   "requests that do not judge it, or tagging a friend",
+        "not_related": "advertising, spam, scams, or anything not about the topic, "
+                       "including replies that only argue with or joke about another commenter",
+    },
+    sentiments=("positive", "neutral", "negative"),
+    system="""You label Facebook comments, in any language, on a post about one topic.
+Each request names the topic and the sentiment target. For each comment, decide the commenter's attitude toward that target, not toward other commenters:
+- positive: approval, praise, enjoyment, excitement or support toward the target
+- negative: criticism, disappointment, mockery, anger or distrust toward the target
+- neutral: about the topic but no clear attitude toward the target (questions, facts, suggestions or requests that do not judge it, or tagging a friend)
+- not_related: advertising, spam, scams, or anything not about the topic, including replies that only argue with or joke about another commenter
+A comment marked "replying to" answers that text: read it in that context. A reply that only agrees takes the attitude of the text it answers, so "yes" to a neutral request is neutral. A reply that defends the target against criticism is positive. A reply often starts with the name of the person it answers; ignore that name.
+Read sarcasm and irony by intent, not surface words. Emoji-only comments count by their evident tone.
+Return one JSON object {"labels": [{"id": <id>, "sentiment": "positive|negative|neutral|not_related"}, ...]} covering every id, and nothing else.""",
+    instructions="Attitude of comment [{qid}] toward the sentiment target, not toward other commenters; not_related if "
+                 "it is advertising, spam or not about the topic. A reply that only agrees takes the attitude of the "
+                 "text it answers, so 'yes' to a neutral request is neutral. A reply that defends the target against "
+                 "criticism is positive. Ignore the name a reply starts with; judge sarcasm by intent.",
 )
 
 
@@ -201,6 +243,66 @@ def load_bluesky(data_dir: Path, topics_path: Path, only: list[str]) -> list[dic
                 "header": header,
             })
     return rows
+
+
+def facebook_text(text: str) -> str:
+    """The comment without interface lines; empty when it was only a sticker or GIF."""
+    return "\n".join(line for line in text.split("\n") if not FACEBOOK_UI_LINE.fullmatch(line.strip())).strip()
+
+
+def load_facebook(crawl_dir: Path, topics_path: Path, only: list[str]) -> list[dict]:
+    """Facebook: one row per comment with text, from the crawl's one file per topic."""
+    sys.path.insert(0, str(CRAWL4AI))
+    from run_reply_crawl import slug as slug_of  # names the crawl's output files
+
+    rows = []
+    for topic in json.loads(topics_path.read_text(encoding="utf-8-sig")):
+        slug = slug_of(topic["topic"])
+        if only and slug not in only:
+            continue
+        path = crawl_dir / f"facebook_{slug}.jsonl"
+        if not path.exists():
+            print(f"skip {slug}: {path} not found", file=sys.stderr)
+            continue
+        comments = read_jsonl(path)
+        text_of = {c["comment_id"]: facebook_text(c["comment_text"]) for c in comments}
+        header = topic_header({
+            "slug": topic["topic"],
+            "sentiment_target": topic.get("sentiment_target") or topic["topic"],
+            "background": topic.get("background"),
+        })
+        for comment in comments:
+            text = text_of[comment["comment_id"]]
+            if not text:
+                continue
+            parent = text_of.get(comment.get("parent_comment_id") or "")
+            rows.append({
+                "key": comment["id"],
+                "topic": slug,
+                "platform": "Facebook",
+                "text_sha256": sha256(text),
+                "text": clean(text),
+                "context": clean(parent, 200) if parent else "",
+                "header": header,
+                "reply_depth": comment.get("reply_depth"),
+                "commented_at": comment.get("commented_at"),
+            })
+        print(f"{slug}: {len(comments)} comments, {sum(not t for t in text_of.values())} without text skipped")
+    return rows
+
+
+def write_labeled_csv(comments: list[dict], labels: dict[str, str], probs: dict[str, dict], out: Path) -> None:
+    """Text next to its label and the model's probability for it, for reading in Excel."""
+    with out.open("w", newline="", encoding="utf-8-sig") as f:
+        w = csv.writer(f)
+        w.writerow(["key", "topic", "commented_at", "reply_depth", "replying_to", "text", "sentiment", "confidence"])
+        for row in comments:
+            label = labels.get(row["key"])
+            if label:
+                confidence = probs.get(row["key"], {}).get(label)
+                w.writerow([row["key"], row["topic"], row["commented_at"], row["reply_depth"], row["context"],
+                            row["text"], label, "" if confidence is None else round(confidence, 3)])
+    print(f"wrote {out}")
 
 
 def render(qid: str, row: dict) -> str:
@@ -362,12 +464,14 @@ def summarize(comments: list[dict], labels: dict[str, str], out: Path, spec: Spe
 def main() -> None:
     load_root_env()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--source", choices=["thai", "bluesky"], default="thai")
+    parser.add_argument("--source", choices=["thai", "bluesky", "facebook"], default="thai")
     parser.add_argument("--input", type=Path,
-                        help="thai: comments JSONL; bluesky: crawl data directory (default: the usual location)")
+                        help="thai: comments JSONL; bluesky and facebook: crawl data directory (default: the usual location)")
     parser.add_argument("--labels", type=Path)
     parser.add_argument("--summary", type=Path)
-    parser.add_argument("--topic", action="append", default=[], help="bluesky: only this topic slug (repeatable)")
+    parser.add_argument("--topic", action="append", default=[], help="bluesky and facebook: only this topic slug (repeatable)")
+    parser.add_argument("--topics-file", type=Path, default=DATA / "topic_v2.json",
+                        help="facebook: the topics JSON given to run_reply_crawl.py")
     parser.add_argument("--limit", type=int, help="label at most this many pending items per topic (for trials)")
     parser.add_argument("--model", default=os.environ.get("LABEL_MODEL_NAME") or DEFAULT_MODEL)
     parser.add_argument("--batch-size", type=int, default=25)
@@ -381,6 +485,12 @@ def main() -> None:
         comments = load_comments(args.input or DATA / "social_comments_crawled.jsonl")
         labels_path = args.labels or DATA / "comment_sentiment_labels.jsonl"
         summary_path = args.summary or DATA / "campaign_sentiment_summary_full.csv"
+    elif args.source == "facebook":
+        spec = FACEBOOK_SPEC
+        data_dir = args.input or CRAWL4AI / "output" / args.topics_file.stem
+        comments = load_facebook(data_dir, args.topics_file, args.topic)
+        labels_path = args.labels or data_dir / "labels" / "comment_sentiment_labels.jsonl"
+        summary_path = args.summary or data_dir / "labels" / "topic_sentiment_summary.csv"
     else:
         spec = BLUESKY_SPEC
         data_dir = args.input or BLUESKY / "data"
@@ -438,9 +548,11 @@ def main() -> None:
                         if answer.get("probabilities"):
                             probs[comment_key] = answer["probabilities"]
                     sink.flush()
-                if done % 20 == 0:
-                    print(f"{done}/{len(batches)} batches")
+                if done % (5 if args.source == "facebook" else 20) == 0 or done == len(batches):
+                    print(f"{done}/{len(batches)} batches", flush=True)
     summarize(comments, labels, summary_path, spec, probs)
+    if args.source == "facebook":
+        write_labeled_csv(comments, labels, probs, summary_path.with_name("comments_labeled.csv"))
 
 
 if __name__ == "__main__":

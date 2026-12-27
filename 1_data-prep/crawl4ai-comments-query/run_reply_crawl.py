@@ -9,15 +9,21 @@ Usage:
   python run_reply_crawl.py tiktok
   python run_reply_crawl.py facebook --profile ~/.crawl4ai/profiles/facebook-deedy
   python run_reply_crawl.py facebook --profile ... --dry-run   # print commands only
+
+With --topics, posts come from a JSON file of {"topic", "ref": [urls]} entries
+instead, and outputs go to output/<file name>/:
+  python run_reply_crawl.py facebook --profile ... --topics ../apify/data/topic_v2.json
 """
 
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import urlsplit
 
 HERE = Path(__file__).resolve().parent
 SLUGS = {"วิ่งแลกแว่น | Top Charoen": "top-charoen", "ไทยช่วยไทยพลัส": "thai-chuai-thai-plus"}
@@ -27,6 +33,18 @@ def slug(campaign: str) -> str:
     return SLUGS.get(campaign) or re.sub(r"[^a-z0-9]+", "-", campaign.lower()).strip("-")
 
 
+def topic_rows(path: Path, platform: str) -> list[tuple[str, str]]:
+    """(topic, url) pairs for one platform; other platforms' links are reported."""
+    rows, skipped = [], []
+    for item in json.loads(path.read_text(encoding="utf-8-sig")):
+        for url in item["ref"]:
+            host = (urlsplit(url).hostname or "").removeprefix("www.")
+            (rows if host.endswith(f"{platform}.com") else skipped).append((item["topic"], url))
+    for topic, url in skipped:
+        print(f"not a {platform} link, skipped: {topic}: {url}")
+    return rows
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("platform", choices=["facebook", "tiktok"])
@@ -34,22 +52,31 @@ def main() -> int:
     parser.add_argument("--max-comments", type=int, default=2000)
     parser.add_argument("--campaign", action="append", default=[],
                         help="only crawl this campaign slug (repeatable), e.g. mk-buffet")
+    parser.add_argument("--topics", type=Path, help="JSON file of topics and post URLs to crawl")
+    parser.add_argument("--limit", type=int, help="only crawl the first N posts")
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     if args.platform == "facebook" and not args.profile:
         parser.error("--profile is required for facebook")
 
-    out_dir = HERE / "output" / "replies"
+    if args.topics:
+        out_dir = HERE / "output" / args.topics.stem
+        rows = topic_rows(args.topics, args.platform)
+    else:
+        out_dir = HERE / "output" / "replies"
+        rows = [tuple(line.split("\t")[:2]) for line in (HERE / "posts" / f"{args.platform}_posts_by_campaign.tsv")
+                .read_text(encoding="utf-8").splitlines() if line.strip()]
     out_dir.mkdir(parents=True, exist_ok=True)
-    rows = [line.split("\t") for line in (HERE / "posts" / f"{args.platform}_posts_by_campaign.tsv")
-            .read_text(encoding="utf-8").splitlines() if line.strip()]
+    slugs = {row[0]: slug(row[0]) for row in rows}
+    if "" in slugs.values() or len(set(slugs.values())) < len(slugs):
+        parser.error(f"topics need distinct file names; add them to SLUGS: {slugs}")
     if args.campaign:
         rows = [row for row in rows if slug(row[0]) in args.campaign]
         if not rows:
-            parser.error(f"no posts for {args.campaign}; slugs: kfc-bucket-ware, mk-buffet, "
-                         "parameter-gelato, top-charoen, thai-chuai-thai-plus")
+            parser.error(f"no posts for {args.campaign}; slugs: {', '.join(slugs.values())}")
+    rows = rows[:args.limit]
     failures = 0
-    for index, (campaign, url, _count) in enumerate(rows, 1):
+    for index, (campaign, url) in enumerate(rows, 1):
         output = out_dir / f"{args.platform}_{slug(campaign)}.jsonl"
         if args.platform == "tiktok":
             command = [sys.executable, str(HERE / "tiktok_comments.py"), "--post-url", url,
@@ -59,7 +86,7 @@ def main() -> int:
                        "--profile", args.profile, "--output", str(output),
                        "--max-comments", str(args.max_comments),
                        "--scroll-rounds", "150", "--click-rounds", "150"]
-        print(f"[{index}/{len(rows)}] {campaign}: {url}")
+        print(f"[{index}/{len(rows)}] {campaign}: {url}", flush=True)
         if args.dry_run:
             print("   ", " ".join(command))
             continue

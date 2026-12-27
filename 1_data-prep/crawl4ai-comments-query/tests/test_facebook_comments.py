@@ -1,6 +1,7 @@
 import base64
 import importlib.util
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -73,6 +74,23 @@ class FacebookCommentsTests(unittest.TestCase):
         self.assertEqual((by_id["103"].parent_comment_id, by_id["103"].depth), ("102", 2))
         self.assertIsNone(by_id["104"].parent_comment_id)
         self.assertEqual(by_id["105"].depth, 0)
+
+    def test_expansion_label_loads_comments_but_never_opens_reactions(self):
+        pattern = re.compile(MODULE.EXPANSION_LABEL, re.IGNORECASE)
+        for label in ("ดูการตอบกลับ 7 รายการ", "ดูความคิดเห็นเพิ่มเติม", "ดูความคิดเห็นที่ถูกซ่อน",
+                      "ความคิดเห็น 12 รายการ", "View 3 replies", "View more comments", "12 comments"):
+            self.assertRegex(label, pattern)
+        for label in ("60 คนแสดงความรู้สึก ดูว่าใครบ้างที่แสดงความรู้สึกต่อความคิดเห็นนี้",
+                      "1 คนแสดงความรู้สึก ดูว่าใครแสดงความรู้สึกต่อความคิดเห็น",
+                      "60 reactions; see who reacted to this comment", "ตอบกลับ", "โหวตลดอันดับความคิดเห็น"):
+            self.assertNotRegex(label, pattern)
+
+    def test_clean_comment_moves_date_and_badge_out_of_the_text(self):
+        comment = MODULE.clean_comment(
+            "SNFX\n\xa0\n·\nวันเสาร์ที่ 19 ธันวาคม 2026 เวลา 02:24 น.\n1 สัปดาห์\n\xa0\n·\n"
+            "ผู้เขียน\nplot hole มันเยอะ\nตอบกลับ", explicit_author="SNFX")
+        self.assertEqual(comment.text, "plot hole มันเยอะ")
+        self.assertEqual(comment.commented_at, "2026-12-19T02:24:00+07:00")
 
     def test_canonicalize_story_url_keeps_identifiers(self):
         actual = MODULE.canonicalize_facebook_url(

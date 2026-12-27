@@ -58,6 +58,35 @@ TIME_LINE = re.compile(
 )
 
 
+# The full post date Facebook puts above a comment's text (Thai locale).
+DATE_LINE = re.compile(
+    r"^วัน\S+?ที่\s+(?P<day>\d{1,2})\s+(?P<month>\S+)\s+(?P<year>\d{4})\s+เวลา\s+"
+    r"(?P<hour>\d{1,2}):(?P<minute>\d{2})\s*น\.$"
+)
+THAI_MONTHS = (
+    "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
+    "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม",
+)
+# Labels Facebook shows between that date and the text.
+AUTHOR_BADGES = {"ผู้เขียน", "โดยผู้เขียน", "แฟนตัวยง", "author", "top fan"}
+FOLLOW_BUTTON = {"ติดตาม", "follow"}  # also a plausible one-word comment
+
+# Buttons that load more comments or replies. "60 คนแสดงความรู้สึก ดูว่าใครบ้าง...
+# ต่อความคิดเห็นนี้" also mentions comments, but opens a reactions dialog that
+# blocks further loading. Used by both Python and the page's JavaScript.
+EXPANSION_LABEL = (
+    r"^(?![\s\S]*(?:แสดงความรู้สึก|\breact))[\s\S]*?(?:"
+    r"(?:view|see|load|more|previous).*?(?:comment|repl)"
+    r"|(?:ดู|โหลด).*?(?:ความคิดเห็น|ความเห็น|การตอบกลับ)|ความคิดเห็นก่อนหน้า"
+    r"|^\s*\d[\d,.]*\s*(?:comments?|replies)\s*$"
+    r"|^\s*(?:ความคิดเห็น|ความเห็น|การตอบกลับ)\s*\d[\d,.]*\s*(?:รายการ)?\s*$)"
+)
+
+
+# Marks the page's console messages that report [comments loaded, total shown].
+PROGRESS_PREFIX = "deedy-progress:"
+
+
 @dataclass(frozen=True)
 class ExtractedComment:
     text: str
@@ -67,6 +96,7 @@ class ExtractedComment:
     comment_id: str | None = None
     parent_comment_id: str | None = None
     depth: int = 0
+    commented_at: str | None = None
 
 
 class FacebookPageParser(HTMLParser):
@@ -179,6 +209,18 @@ def _clean_lines(raw_text: str) -> list[str]:
     return lines
 
 
+def parse_date_line(line: str) -> str | None:
+    """Turn Facebook's Thai date line into an ISO timestamp (Bangkok time)."""
+    match = DATE_LINE.match(line)
+    if not match or match["month"] not in THAI_MONTHS:
+        return None
+    month = THAI_MONTHS.index(match["month"]) + 1
+    return (
+        f"{match['year']}-{month:02d}-{int(match['day']):02d}"
+        f"T{int(match['hour']):02d}:{match['minute']}:00+07:00"
+    )
+
+
 def clean_comment(raw_text: str, explicit_author: str | None = None) -> ExtractedComment | None:
     """Remove common Facebook action/time labels from an accessible text block."""
     lines = _clean_lines(raw_text)
@@ -192,10 +234,18 @@ def clean_comment(raw_text: str, explicit_author: str | None = None) -> Extracte
         # Facebook's accessible comment block normally starts with the author.
         author = lines.pop(0)
 
+    commented_at = parse_date_line(lines[0]) if lines else None
+    if commented_at:
+        lines = lines[1:]
+        while lines and (lines[0].casefold() in AUTHOR_BADGES
+                         or len(lines) > 1 and lines[0].casefold() in FOLLOW_BUTTON):
+            lines = lines[1:]
+
     text = "\n".join(lines).strip()
     if not text or text.casefold() in UI_ONLY_LINES:
         return None
-    return ExtractedComment(text=text, raw_text=raw_text.strip(), author=author, permalink=None)
+    return ExtractedComment(text=text, raw_text=raw_text.strip(), author=author, permalink=None,
+                            commented_at=commented_at)
 
 
 COMMENT_LABEL = re.compile(r"^(?:ความคิดเห็นจาก)\s+(?P<author>.+?)(?:\s+เมื่อ\s.*)?$")
@@ -337,11 +387,21 @@ def extract_comments(page_html: str, max_comments: int) -> tuple[str | None, lis
                 comment_id=comment_id,
                 parent_comment_id=parent_id,
                 depth=depth,
+                commented_at=parsed.commented_at,
             )
         )
         if len(comments) >= max_comments:
             break
     return post_text, comments
+
+
+def declared_comment_count(page_html: str) -> int:
+    """The total Facebook displays on the post, or 0 when it is not shown."""
+    try:
+        diagnostics = json.loads(parse_page(page_html).payload or "{}").get("diagnostics", {})
+        return int(diagnostics.get("declared_comment_count") or 0)
+    except (AttributeError, TypeError, ValueError):
+        return 0
 
 
 def make_interaction_script(scroll_rounds: int, click_rounds: int, stop_at: int = 0) -> str:
@@ -364,7 +424,7 @@ return await (async () => {{
     return rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden';
   }};
   const labelOf = (node) => (node.innerText || node.getAttribute('aria-label') || '').trim();
-  const expansionPattern = /(?:view|see|load|more|previous).*?(?:comment|repl)|(?:ดู|โหลด).*?(?:ความคิดเห็น|ความเห็น|การตอบกลับ)|ความคิดเห็นก่อนหน้า|^\s*\d[\d,.]*\s*(?:comments?|replies)\s*$|^\s*(?:ความคิดเห็น|ความเห็น|การตอบกลับ)\s*\d[\d,.]*\s*(?:รายการ)?\s*$/i;
+  const expansionPattern = new RegExp({json.dumps(EXPANSION_LABEL)}, 'i');
   const moreTextPattern = /^(?:see more|more|ดูเพิ่มเติม|เพิ่มเติม)$/i;
   const sortPattern = /^(?:เกี่ยวข้องมากที่สุด|ใหม่ล่าสุด|most relevant|newest|top comments)$/i;
   const allCommentsPattern = /^(?:ความคิดเห็นทั้งหมด|all comments)/i;
@@ -408,6 +468,18 @@ return await (async () => {{
     }}
   }} catch (_) {{}}
 
+  // Facebook's own total, e.g. "แสดงความคิดเห็นต่อโพสต์ของ X, 1,593 ความคิดเห็น".
+  const declaredCount = () => {{
+    const list = findScroller();
+    const root = list.closest('[role="dialog"]') || document;
+    for (const node of root.querySelectorAll('[role="button"][aria-label]')) {{
+      const match = node.getAttribute('aria-label').match(/,\s*([\d,]+)\s*(?:ความคิดเห็น|comments?)\s*$/i);
+      if (match) return Number(match[1].replace(/,/g, ''));
+    }}
+    return 0;
+  }};
+  const declared = declaredCount();
+
   const stopAt = {int(stop_at)};
   let last = -1;
   let stable = 0;
@@ -424,10 +496,12 @@ return await (async () => {{
     if (onPage) window.scrollBy(0, Math.max(window.innerHeight * 0.85, 700));
     else scroller.scrollTop = scroller.scrollHeight;
     await sleep(1300);
-    const count = commentArticles().length;
+    const count = scope.querySelectorAll('[role="article"][aria-label]').length;
+    console.log('{PROGRESS_PREFIX}' + JSON.stringify([count, declared]));
     if (stopAt && count >= stopAt) break;
     stable = count === last ? stable + 1 : 0;
-    if (stable >= 4) break;
+    // Below Facebook's total the page may just be slow, so wait longer.
+    if (stable >= (declared && count < declared ? 10 : 4)) break;
     last = count;
   }}
 
@@ -491,6 +565,7 @@ return await (async () => {{
     post_text: postMessage ? (postMessage.innerText || '').trim() : '',
     comments,
     diagnostics: {{
+      declared_comment_count: declared,
       article_count: articles.length,
       comment_article_count: commentArticles().length,
       comment_permalink_count: document.querySelectorAll('a[href*="comment_id="], a[href*="reply_comment_id="]').length,
@@ -577,6 +652,24 @@ async def open_crawler(profile: Path, headless: bool, verbose: bool):
         extra_args=["--disable-notifications"],
     )
     return AsyncWebCrawler(config=config)
+
+
+def track_progress(crawler: Any, bar: Any, max_comments: int) -> None:
+    """Move a tqdm bar as the page reports how many comments it has loaded."""
+
+    def on_console(message: Any) -> None:
+        if not message.text.startswith(PROGRESS_PREFIX):
+            return
+        count, declared = json.loads(message.text[len(PROGRESS_PREFIX):])
+        bar.total = min(declared, max_comments) if declared else None
+        bar.n = min(count, max_comments)
+        bar.refresh()
+
+    async def watch_page(page: Any, **_: Any) -> Any:
+        page.on("console", on_console)
+        return page
+
+    crawler.crawler_strategy.set_hook("on_page_context_created", watch_page)
 
 
 async def crawl_page(
@@ -689,6 +782,7 @@ async def collect_post(
             "parent_comment_id": comment.parent_comment_id,
             "reply_depth": comment.depth,
             "comment_text": comment.text,
+            "commented_at": comment.commented_at,
             "post_text": post_text,
             "collected_at": collected_at,
             "locale": args.locale,
@@ -699,6 +793,11 @@ async def collect_post(
         records.append(record)
         seen_ids.add(item_id)
 
+    declared = declared_comment_count(page_html)
+    if declared:
+        from tqdm import tqdm
+
+        tqdm.write(f"  Facebook shows {declared} comments; collected {len(comments)}")
     return len(comments), append_jsonl(args.output, records)
 
 
@@ -709,11 +808,16 @@ async def run_post(args: argparse.Namespace) -> int:
         return 2
 
     seen_ids = load_seen_ids(args.output)
+    from tqdm import tqdm
+
+    print("Loading comments. The file is written at the end.", flush=True)
     crawler = await open_crawler(args.profile, args.headless, args.verbose)
     async with crawler:
-        found, written = await collect_post(
-            crawler, post_url, query=None, args=args, seen_ids=seen_ids
-        )
+        with tqdm(desc="comments", unit=" comments", dynamic_ncols=True) as bar:
+            track_progress(crawler, bar, args.max_comments)
+            found, written = await collect_post(
+                crawler, post_url, query=None, args=args, seen_ids=seen_ids
+            )
     print(f"Comments visible: {found}; new records written: {written}; output: {args.output}")
     return 0
 
