@@ -13,13 +13,13 @@ The refs came from web search and were not opened on X, so check each one before
 | 3 | Severance season 2 | Severance season 2 | 5 |
 | 4 | Kendrick Lamar Super Bowl LIX halftime show | Kendrick Lamar's Super Bowl LIX halftime show | 3 |
 | 5 | Nintendo Switch 2 reveal and pricing | the Nintendo Switch 2 (the console and its pricing) | 4 |
-| 6 | GPT-6.3 Astra launch | OpenAI's GPT-6.3 Astra | 1 |
+| 6 | GPT-6.3 Astra launch | OpenAI's GPT-6.3 Astra | 2 |
 | 7 | SpaceX Starship booster catch | SpaceX's Starship booster catch | 2 |
 | 8 | Luka Doncic trade to the Lakers | the Mavericks' decision to trade Luka Doncic | 2 |
-| 9 | Shohei Ohtani 50/50 season | Shohei Ohtani | 2 |
+| 9 | Shohei Ohtani 50/50 season | Shohei Ohtani | 3 |
 | 10 | PSG win the 2025 and 2026 Champions League | Paris Saint-Germain | 4 |
 | 11 | Labubu movie | the planned Labubu movie from Sony Pictures | 3 |
-| 12 | Jensen Huang affair | Jensen Huang | 3 |
+| 12 | Jensen Huang affair | Jensen Huang | 4 |
 | 13 | Astronomer CEO kiss cam | Andy Byron (Astronomer CEO) | 2 |
 | 14 | CrowdStrike outage | CrowdStrike | 2 |
 | 15 | UnitedHealthcare CEO shooting | UnitedHealthcare (the health insurer), not the shooter or the victim | 2 |
@@ -55,7 +55,7 @@ The refs came from web search and were not opened on X, so check each one before
 - [ ] https://x.com/AppleTV/status/1902917932302139690
 - [ ] https://x.com/AppleTV/status/1849073296643437043
 - [ ] https://x.com/DiscussingFilm/status/1967426355219599827
-- [ ] https://x.com/AppleTV/status/1902917932302139690
+- [ ] https://x.com/DiscussingFilm/status/1901660895668760584
 
 > Season 2 of the Apple TV+ series Severance premiered on January 17, 2025, almost three years after season 1, with weekly episodes until the finale on March 21, 2025. The show follows office workers whose work memories are surgically separated from their private lives. Viewers shared theories every week; some praised the season and some found its pace slow.
 
@@ -79,6 +79,7 @@ The refs came from web search and were not opened on X, so check each one before
 ### 6. GPT-6.3 Astra launch
 
 - [ ] https://x.com/OpenAI/status/2131466959531442389
+- [ ] https://x.com/OpenAIDevs/status/2131467777986945381
 
 > On December 11, 2026 OpenAI released GPT-6.3 Astra in ChatGPT, Codex and the API, about a month after GPT-6.2 Astra drew disappointed reactions from users. Sam Altman opened the launch with "Please forgive us for the last model"; OpenAI highlighted stronger coding, native audio and video understanding and a 24-hour persistent mode, while reviewers noted a higher hallucination rate.
 
@@ -100,6 +101,7 @@ The refs came from web search and were not opened on X, so check each one before
 
 - [ ] https://x.com/MLB/status/1836902468216561815
 - [ ] https://x.com/MLB/status/1968170012621078703
+- [ ] https://x.com/espn/status/1851834859326464381
 
 > On September 19, 2024 Los Angeles Dodgers star Shohei Ohtani became the first player in MLB history with 50 home runs and 50 stolen bases in one season, reaching it in a game in Miami where he hit three home runs.
 
@@ -125,6 +127,7 @@ The refs came from web search and were not opened on X, so check each one before
 - [ ] https://x.com/Forbes/status/2120972425236000878
 - [ ] https://x.com/AP/status/2120882703645995245
 - [ ] https://x.com/nytimes/status/2120890708303241428
+- [ ] https://x.com/PopBase/status/2120968347517137075
 
 > In November 2026 Nvidia CEO Jensen Huang resigned after it emerged he had an affair with Alice Huang, former head of Megaspeed, a company suspected of smuggling Nvidia AI chips to China and of ties to Chinese intelligence. He was reinstated weeks later, reportedly after pressure from the Trump administration, at a $1 salary. Congressional testimony, shareholder lawsuits and questions about his security clearance followed.
 
@@ -184,12 +187,17 @@ The refs came from web search and were not opened on X, so check each one before
 - [ ] https://x.com/beastoftraal/status/1857363307352764597
 
 > In November 2024 Coca-Cola released AI-generated versions of its classic 'Holidays Are Coming' Christmas ad. Many viewers and artists criticized it as soulless and as replacing human creatives; others found it fine or nostalgic.
-## Crawl
 
-After the refs are checked:
+## Crawl and clean
 
 ```
 cd 1_data-prep/apify
 python crawl_x_replies.py --actor xquik --dry-run --max-per-ref 2000
 python crawl_x_replies.py --actor xquik --max-per-ref 2000 --budget-usd 20
+cd ../x
+python clean_replies.py
 ```
+
+`clean_replies.py` writes `1_data-prep/data/x/clean/replies.jsonl` (gitignored): every post, roots included, pseudonymized.
+`label_pool` marks the rows fit to label (English, some text, no repeats, at most 3 per account per topic); `drop_reason` says why the others are out.
+Keep all rows for the reply trees. Nothing is sampled: pick the rows to label from the pool.
