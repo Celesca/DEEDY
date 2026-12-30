@@ -175,6 +175,14 @@ def main() -> None:
     args.out = args.out or X / args.actor  # one folder per Actor: their row schemas differ
 
     topics = json.loads(args.topics.read_text(encoding="utf-8"))
+    seen: dict[str, str] = {}
+    for t in topics:
+        for ref in t.get("ref", []):
+            tid = tweet_id(ref)
+            if tid in seen:
+                raise SystemExit(f"post {tid} is listed twice ({seen[tid]} and {t['topic']}); "
+                                 "a repeat would count its replies twice")
+            seen[tid] = t["topic"]
     every_ref = [(t["topic"], ref, tweet_id(ref)) for t in topics for ref in t.get("ref", [])]
     if args.only:
         unknown = set(args.only) - {t["topic"] for t in topics}

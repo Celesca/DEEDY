@@ -28,7 +28,7 @@
       "https://x.com/AppleTV/status/1902917932302139690",
       "https://x.com/AppleTV/status/1849073296643437043",
       "https://x.com/DiscussingFilm/status/1967426355219599827",
-      "https://x.com/AppleTV/status/1902917932302139690"
+      "https://x.com/DiscussingFilm/status/1901660895668760584"
     ],
     "sentiment_target": "Severance season 2",
     "background": "Season 2 of the Apple TV+ series Severance premiered on January 17, 2025, almost three years after season 1, with weekly episodes until the finale on March 21, 2025. The show follows office workers whose work memories are surgically separated from their private lives. Viewers shared theories every week; some praised the season and some found its pace slow."
@@ -57,7 +57,8 @@
   {
     "topic": "GPT-6.3 Astra launch",
     "ref": [
-      "https://x.com/OpenAI/status/2131466959531442389"
+      "https://x.com/OpenAI/status/2131466959531442389",
+      "https://x.com/OpenAIDevs/status/2131467777986945381"
     ],
     "sentiment_target": "OpenAI's GPT-6.3 Astra",
     "background": "On December 11, 2026 OpenAI released GPT-6.3 Astra in ChatGPT, Codex and the API, about a month after GPT-6.2 Astra drew disappointed reactions from users. Sam Altman opened the launch with \"Please forgive us for the last model\"; OpenAI highlighted stronger coding, native audio and video understanding and a 24-hour persistent mode, while reviewers noted a higher hallucination rate."
@@ -84,7 +85,8 @@
     "topic": "Shohei Ohtani 50/50 season",
     "ref": [
       "https://x.com/MLB/status/1836902468216561815",
-      "https://x.com/MLB/status/1968170012621078703"
+      "https://x.com/MLB/status/1968170012621078703",
+      "https://x.com/espn/status/1851834859326464381"
     ],
     "sentiment_target": "Shohei Ohtani",
     "background": "On September 19, 2024 Los Angeles Dodgers star Shohei Ohtani became the first player in MLB history with 50 home runs and 50 stolen bases in one season, reaching it in a game in Miami where he hit three home runs."
@@ -115,7 +117,8 @@
     "ref": [
       "https://x.com/Forbes/status/2120972425236000878",
       "https://x.com/AP/status/2120882703645995245",
-      "https://x.com/nytimes/status/2120890708303241428"
+      "https://x.com/nytimes/status/2120890708303241428",
+      "https://x.com/PopBase/status/2120968347517137075"
     ],
     "sentiment_target": "Jensen Huang",
     "background": "In November 2026 Nvidia CEO Jensen Huang resigned after it emerged he had an affair with Alice Huang, former head of Megaspeed, a company suspected of smuggling Nvidia AI chips to China and of ties to Chinese intelligence. He was reinstated weeks later, reportedly after pressure from the Trump administration, at a $1 salary. Congressional testimony, shareholder lawsuits and questions about his security clearance followed."
