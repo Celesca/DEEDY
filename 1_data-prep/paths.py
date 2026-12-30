@@ -15,6 +15,7 @@ DATA = ROOT / "data"
 FACEBOOK = DATA / "facebook"  # facebook_<topic>.jsonl and labels/
 TIKTOK = DATA / "tiktok"  # same layout as FACEBOOK
 BLUESKY = DATA / "bluesky"  # <topic>/posts.jsonl and labels/
+X = DATA / "x"  # <actor>/raw/<tweet id>.json, runs.jsonl, replies.jsonl
 APIFY = DATA / "apify"  # <topics file name>.jsonl
 
 # The Thai dataset of the earlier paper. New crawls never write here.
