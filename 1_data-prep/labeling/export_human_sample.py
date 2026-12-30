@@ -11,6 +11,7 @@ Output (gitignored, holds post text): data/bluesky/labels/human_sample.csv
 Usage:
   python export_human_sample.py                 # 10 per topic, seed 2027
   python export_human_sample.py --per-topic 40 --seed 2028 --exclude human_sample.csv --out human_sample_2.csv
+  python export_human_sample.py --source x --per-topic 5   # X: data/x/labels/human_sample.csv
 """
 
 from __future__ import annotations
@@ -22,7 +23,7 @@ import random
 from collections import defaultdict
 from pathlib import Path
 
-from label_all_comments import BLUESKY, TOPICS, load_bluesky
+from label_all_comments import BLUESKY, TOPICS, X, load_bluesky, load_x
 
 
 def main() -> None:
@@ -31,16 +32,26 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=2027)
     parser.add_argument("--out", default=str(BLUESKY / "labels" / "human_sample.csv"))
     parser.add_argument("--exclude", nargs="*", type=Path, default=[], help="earlier sample CSVs whose posts must not be drawn again")
+    parser.add_argument("--source", choices=["bluesky", "x"], default="bluesky",
+                        help="x: the label pool of x/clean_replies.py; label_tool's 'irrelevant' stands for not_related")
     args = parser.parse_args()
 
-    topics_path = TOPICS / "bluesky.json"
-    target_of = {t["slug"]: t["sentiment_target"] for t in json.loads(topics_path.read_text(encoding="utf-8"))}
+    if args.source == "x":
+        topics_path = TOPICS / "topics.json"
+        target_of = {t["topic"]: t.get("sentiment_target") or t["topic"]
+                     for t in json.loads(topics_path.read_text(encoding="utf-8"))}
+        if args.out == parser.get_default("out"):
+            args.out = str(X / "labels" / "human_sample.csv")
+    else:
+        topics_path = TOPICS / "bluesky.json"
+        target_of = {t["slug"]: t["sentiment_target"] for t in json.loads(topics_path.read_text(encoding="utf-8"))}
     used = set()
     for path in args.exclude:
         with path.open(encoding="utf-8-sig", newline="") as f:
             used |= {r["key"] for r in csv.DictReader(f)}
     by_topic = defaultdict(list)
-    for row in load_bluesky(BLUESKY, topics_path, []):
+    pool = load_x(X / "clean" / "replies.jsonl", topics_path, []) if args.source == "x" else load_bluesky(BLUESKY, topics_path, [])
+    for row in pool:
         if row["key"] not in used:
             by_topic[row["topic"]].append(row)
 
@@ -60,7 +71,7 @@ def main() -> None:
         writer.writerow(["n", "key", "topic", "sentiment_target", "text", "replying_to", "quoting", "human_label", "note"])
         for n, row in enumerate(sample, 1):
             writer.writerow([n, row["key"], row["topic"], target_of[row["topic"]], row["text"],
-                             row["context"], row["quoting"], "", ""])
+                             row["context"], row.get("quoting", ""), "", ""])
     print(f"wrote {len(sample)} posts from {len(by_topic)} topics to {out}")
 
 

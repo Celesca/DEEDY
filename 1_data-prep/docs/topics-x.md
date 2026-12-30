@@ -22,7 +22,7 @@ The refs came from web search and were not opened on X, so check each one before
 | 12 | Jensen Huang affair | Jensen Huang | 4 |
 | 13 | Astronomer CEO kiss cam | Andy Byron (Astronomer CEO) | 2 |
 | 14 | CrowdStrike outage | CrowdStrike | 2 |
-| 15 | UnitedHealthcare CEO shooting | UnitedHealthcare (the health insurer), not the shooter or the victim | 2 |
+| 15 | UnitedHealthcare CEO shooting | Luigi Mangione and the shooting (support or sympathy for him is positive, condemning him or the killing is negative) | 2 |
 | 16 | Imane Khelif at Paris 2024 | Imane Khelif | 2 |
 | 17 | Election of Pope Leo XIV | Pope Leo XIV | 2 |
 | 18 | American Eagle 'Sydney Sweeney Has Great Jeans' | American Eagle's 'Sydney Sweeney Has Great Jeans' ad campaign | 3 |
