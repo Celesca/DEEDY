@@ -15,7 +15,7 @@ Nothing is sampled: the team picks its own rows from the pool.
 
 Privacy: user ids, handles and reply ids become salted hashes (seed_url, the public seed post
 from the topics file, is kept), @handles inside the text become
-@user, and profile text (name, bio, location, pictures, links) is dropped. The salt is kept in
+@user, e-mail addresses and phone numbers become [email] and [phone], and profile text (name, bio, location, pictures, links) is dropped. The salt is kept in
 paths.X / pseudonym_salt.txt (gitignored) so reruns give the same pseudonyms; anyone with the
 salt and the raw data can undo them, so share neither.
 
@@ -43,6 +43,8 @@ STATUS_URL = re.compile(r"/status/(\d+)")
 LEADING_MENTIONS = re.compile(r"^(?:\s*@\w+)+\s*")
 MENTION = re.compile(r"@\w+")
 URL = re.compile(r"https?://\S+")
+EMAIL = re.compile(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b")
+PHONE = re.compile(r"(?<!\w)\+?\d[\d ()-]{8,}\d(?!\w)")
 LETTER = re.compile(r"[A-Za-z]")
 
 
@@ -67,8 +69,10 @@ def iso(created_at: str | None) -> str | None:
 
 
 def clean_text(text: str) -> str:
-    """Drop the @mentions X puts in front of a reply and any links; mask the other @handles."""
+    """Drop the @mentions X puts in front of a reply and any links; mask the other @handles,
+    e-mail addresses and phone numbers."""
     text = URL.sub("", LEADING_MENTIONS.sub("", text))
+    text = PHONE.sub("[phone]", EMAIL.sub("[email]", text))
     return re.sub(r"\s+", " ", MENTION.sub("@user", text)).strip()
 
 

@@ -54,7 +54,42 @@ Short replies ("congratulations", "free him") stay in the pool: they carry clear
 - **219 replies were hidden by the seed post's author** (`hidden` true). They are in the pool like any other.
 - **Imane Khelif has a 71-deep thread** of two accounts arguing; the user cap keeps it from dominating the pool, but it skews the topic's depth.
 
+## Sentiment labels
+
+Every reply in the pool is labeled by `typesafe/jev-1.16` (a decisions model on OpenRouter) with
+`labeling/label_all_comments.py --source x`, prompt `deedy-x-sentiment-v1`: positive, negative, neutral
+or not_related toward each topic's `sentiment_target`, with the parent's text as context. Outputs are in
+`1_data-prep/data/x/labels/` (gitignored): `reply_sentiment_labels.jsonl` (with probabilities),
+`topic_sentiment_summary.csv` and `replies_labeled.csv`.
+
+UnitedHealthcare's target was first the insurer; 56% of its replies came out not_related because
+the talk is about the shooter, so the target became "Luigi Mangione and the shooting" and the topic
+was labeled again.
+
+**Agreement with a human**, on 100 replies (5 per topic, `labeling/export_human_sample.py --source x
+--per-topic 5`, seed 2027) labeled by one person without seeing Jev's labels, after the person
+accepted 20 corrections of their own slips:
+
+| | Value |
+|---|---|
+| Cohen's κ, 4 labels | **0.625** (bootstrap 95% CI 0.50-0.74) |
+| Accuracy | 0.75 |
+| κ on pos/neu/neg, rows both call related (n=86) | 0.692 (accuracy 0.81) |
+
+| Human \ Jev | positive | neutral | negative | not_related | Recall |
+|---|---|---|---|---|---|
+| positive (32) | 25 | 3 | 3 | 1 | 0.78 |
+| neutral (16) | 2 | 7 | 6 | 1 | 0.44 |
+| negative (42) | 2 | 0 | 38 | 2 | 0.90 |
+| not_related (10) | 1 | 1 | 3 | 5 | 0.50 |
+
+- **Jev under-calls neutral** and calls it negative instead, as Darwin did on Bluesky: the negative
+  share per topic is likely too high and the neutral share too low. Read shares as a ranking of topics
+  more than as exact targets.
+- The 20 corrections were proposed while looking at Jev's labels, which can push κ up. A second person
+  labeling the same 100 blind would give an unbiased figure; 100 rows also leave a wide interval.
+
 ## Privacy
 
-User ids and reply ids are salted hashes, `@handles` in the text are `@user`, and profile text (name, bio, location, pictures) is dropped.
+User ids and reply ids are salted hashes, `@handles` in the text are `@user`, e-mail addresses and phone numbers are `[email]` and `[phone]`, and profile text (name, bio, location, pictures) is dropped.
 The salt is `1_data-prep/data/x/pseudonym_salt.txt`. Never share it with the raw crawl, which can undo the pseudonyms. The text itself can still be searched on X, so share the data inside the team only.
