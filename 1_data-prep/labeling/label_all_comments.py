@@ -12,6 +12,10 @@ Three sources:
   (default topics/topics.json); an entry may add "sentiment_target" (default: the topic
   name) and "background". Labels: positive, negative, neutral, not_related. A reply
   carries its parent's text as context. Sticker- or GIF-only comments are not labeled.
+- x: the label_pool rows of x/clean_replies.py's output (data/x/clean/replies.jsonl), with
+  the same four labels and each topic's target and background from --topics-file. A reply
+  carries its parent's text (the seed post's, for a direct reply) as context. --topic takes
+  the topic name as written in the topics file.
 
 Outputs (resumable; rerun to fill gaps). Rows hold no author or text.
 - thai:    archive/1_data-prep/apify/data/comment_sentiment_labels.jsonl and campaign_sentiment_summary_full.csv
@@ -30,6 +34,11 @@ Usage:
   python label_all_comments.py --source bluesky --summarize-only  # no API calls
   python label_all_comments.py --source facebook --limit 50       # trial on 50 comments
   python label_all_comments.py --source facebook                  # everything
+  python label_all_comments.py --source x --model typesafe/jev-1.16 --limit 20   # trial, 20 per topic
+  python label_all_comments.py --source x --model typesafe/jev-1.16              # the whole pool
+
+x outputs go to data/x/labels/ (gitignored): reply_sentiment_labels.jsonl,
+topic_sentiment_summary.csv and replies_labeled.csv.
 """
 
 from __future__ import annotations
@@ -51,7 +60,7 @@ from pathlib import Path
 from threading import Lock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from paths import BLUESKY, CRAWL4AI, FACEBOOK, THAI_ARCHIVE, TOPICS  # noqa: E402
+from paths import BLUESKY, CRAWL4AI, FACEBOOK, THAI_ARCHIVE, TOPICS, X  # noqa: E402
 
 DEFAULT_MODEL = "openai/gpt-6-luna-decisions"
 URL_RE = re.compile(r"(?i)\b(?:https?://|www\.)\S+")
@@ -144,6 +153,25 @@ Return one JSON object {"labels": [{"id": <id>, "sentiment": "positive|negative|
                  "it is advertising, spam or not about the topic. A reply that only agrees takes the attitude of the "
                  "text it answers, so 'yes' to a neutral request is neutral. A reply that defends the target against "
                  "criticism is positive. Ignore the name a reply starts with; judge sarcasm by intent.",
+)
+
+
+X_SPEC = Spec(
+    prompt_version="deedy-x-sentiment-v1",
+    criteria=FACEBOOK_SPEC.criteria,
+    sentiments=("positive", "neutral", "negative"),
+    system="""You label replies on X (Twitter), in English, in the conversation under a post about one topic.
+Each request names the topic, the sentiment target and the event's background. For each reply, decide the author's attitude toward that target, not toward other users:
+- positive: approval, praise, enjoyment, excitement or support toward the target
+- negative: criticism, disappointment, mockery, anger or distrust toward the target
+- neutral: about the topic but no clear attitude toward the target (questions, facts, suggestions or requests that do not judge it, or tagging a friend)
+- not_related: advertising, spam, scams, or anything not about the topic, including replies that only argue with or joke about another user
+A reply marked "replying to" answers that text: read it in that context. A reply that only agrees takes the attitude of the text it answers, so "yes" to a neutral request is neutral. A reply that defends the target against criticism is positive. "@user" stands for another account.
+Read sarcasm, irony and memes by intent, not surface words. Emoji-heavy replies count by their evident tone.
+Return one JSON object {"labels": [{"id": <id>, "sentiment": "positive|negative|neutral|not_related"}, ...]} covering every id, and nothing else.""",
+    instructions="Attitude of reply [{qid}] toward the sentiment target, not toward other users; not_related if "
+                 "it is advertising, spam or not about the topic. A reply that only agrees takes the attitude of the "
+                 "text it answers. A reply that defends the target against criticism is positive. Judge sarcasm by intent.",
 )
 
 
@@ -291,6 +319,34 @@ def load_facebook(crawl_dir: Path, topics_path: Path, only: list[str]) -> list[d
     return rows
 
 
+def load_x(clean_path: Path, topics_path: Path, only: list[str]) -> list[dict]:
+    """X: the label_pool rows of clean_replies.py's output. A reply carries its parent's text,
+    the seed post's for a direct reply, as context, even when the parent is out of the pool."""
+    topics = {t["topic"]: t for t in json.loads(topics_path.read_text(encoding="utf-8"))}
+    posts = read_jsonl(clean_path)
+    text_of = {p["id"]: p["text"] for p in posts}
+    rows = []
+    for post in posts:
+        if not post["label_pool"] or (only and post["topic"] not in only):
+            continue
+        topic = topics[post["topic"]]
+        parent = text_of.get(post.get("parent_id") or "")
+        rows.append({
+            "key": post["id"],
+            "topic": post["topic"],
+            "platform": "X",
+            "text_sha256": sha256(post["text"]),
+            "text": clean(post["text"]),
+            "context": clean(parent, 300) if parent else "",
+            "header": topic_header({"slug": topic["topic"], "sentiment_target": topic.get("sentiment_target") or topic["topic"],
+                                    "background": topic.get("background")}),
+            "reply_depth": post.get("depth"),
+            "commented_at": post.get("created_at"),
+        })
+    print(f"x: {len(rows)} replies in the label pool of {len(posts)} posts")
+    return rows
+
+
 def write_labeled_csv(comments: list[dict], labels: dict[str, str], probs: dict[str, dict], out: Path) -> None:
     """Text next to its label and the model's probability for it, for reading in Excel."""
     with out.open("w", newline="", encoding="utf-8-sig") as f:
@@ -337,7 +393,7 @@ def call_decisions(batch: list[dict], *, spec: Spec, key: str, base_url: str, mo
         qid: {"type": "choice", "instructions": spec.instructions.format(qid=qid), "criteria": spec.criteria}
         for qid in numbered
     }
-    url = base_url.rstrip("/").removesuffix("/v1") + "/alpha/decisions"
+    url = base_url.rstrip("/") + "/decisions"  # was /alpha/decisions before OpenRouter moved it
     for attempt in range(1, retries + 1):
         try:
             answers = post_json(url, {"model": model, "state": state, "questions": questions}, key)["answers"]
@@ -424,6 +480,23 @@ def call_openrouter(batch: list[dict], *, spec: Spec, key: str, base_url: str, m
     return {}
 
 
+def pick_endpoint(endpoint: str, model: str, key: str, base_url: str):
+    """The call for the model's endpoint. auto sends an empty chat request: OpenRouter answers
+    a decisions model with a 400 that says so, and charges nothing for it."""
+    if endpoint == "decisions" or (endpoint == "auto" and model.endswith("-decisions")):
+        return call_decisions
+    if endpoint == "chat":
+        return call_openrouter
+    try:
+        post_json(base_url.rstrip("/") + "/chat/completions",
+                  {"model": model, "messages": [{"role": "user", "content": "ok"}], "max_tokens": 1}, key)
+    except urllib.error.HTTPError as error:
+        if "decisions model" in error.read().decode("utf-8", "replace"):
+            print(f"{model} is a decisions model: using {base_url.rstrip('/')}/decisions")
+            return call_decisions
+    return call_openrouter
+
+
 def summarize(comments: list[dict], labels: dict[str, str], out: Path, spec: Spec,
               probs: dict[str, dict] | None = None) -> None:
     """Hard ratios count argmax labels; Soft_* ratios average label probabilities when available.
@@ -464,7 +537,7 @@ def summarize(comments: list[dict], labels: dict[str, str], out: Path, spec: Spe
 def main() -> None:
     load_root_env()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--source", choices=["thai", "bluesky", "facebook"], default="thai")
+    parser.add_argument("--source", choices=["thai", "bluesky", "facebook", "x"], default="thai")
     parser.add_argument("--input", type=Path,
                         help="thai: comments JSONL; bluesky and facebook: crawl data directory (default: the usual location)")
     parser.add_argument("--labels", type=Path)
@@ -474,6 +547,9 @@ def main() -> None:
                         help="facebook: the topics JSON given to run_reply_crawl.py")
     parser.add_argument("--limit", type=int, help="label at most this many pending items per topic (for trials)")
     parser.add_argument("--model", default=os.environ.get("LABEL_MODEL_NAME") or DEFAULT_MODEL)
+    parser.add_argument("--endpoint", choices=["auto", "chat", "decisions"],
+                        default=os.environ.get("LABEL_ENDPOINT") or "auto",
+                        help="auto asks OpenRouter whether the model is a decisions model (e.g. typesafe/jev-1.16)")
     parser.add_argument("--batch-size", type=int, default=25)
     parser.add_argument("--concurrency", type=int, default=6)
     parser.add_argument("--summarize-only", action="store_true")
@@ -485,6 +561,11 @@ def main() -> None:
         comments = load_comments(args.input or THAI_ARCHIVE / "social_comments_crawled.jsonl")
         labels_path = args.labels or THAI_ARCHIVE / "comment_sentiment_labels.jsonl"
         summary_path = args.summary or THAI_ARCHIVE / "campaign_sentiment_summary_full.csv"
+    elif args.source == "x":
+        spec = X_SPEC
+        comments = load_x(args.input or X / "clean" / "replies.jsonl", args.topics_file, args.topic)
+        labels_path = args.labels or X / "labels" / "reply_sentiment_labels.jsonl"
+        summary_path = args.summary or X / "labels" / "topic_sentiment_summary.csv"
     elif args.source == "facebook":
         spec = FACEBOOK_SPEC
         data_dir = args.input or FACEBOOK
@@ -529,7 +610,7 @@ def main() -> None:
         labels_path.parent.mkdir(parents=True, exist_ok=True)
         lock = Lock()
         with ThreadPoolExecutor(max_workers=args.concurrency) as pool, labels_path.open("a", encoding="utf-8") as sink:
-            call = call_decisions if args.model.endswith("-decisions") else call_openrouter
+            call = pick_endpoint(args.endpoint, args.model, key, base_url)
             futures = [pool.submit(call, b, spec=spec, key=key, base_url=base_url, model=args.model) for b in batches]
             by_key = {row["key"]: row for row in pending}
             for done, future in enumerate(as_completed(futures), 1):
@@ -551,8 +632,9 @@ def main() -> None:
                 if done % (5 if args.source == "facebook" else 20) == 0 or done == len(batches):
                     print(f"{done}/{len(batches)} batches", flush=True)
     summarize(comments, labels, summary_path, spec, probs)
-    if args.source == "facebook":
-        write_labeled_csv(comments, labels, probs, summary_path.with_name("comments_labeled.csv"))
+    if args.source in ("facebook", "x"):
+        name = "replies_labeled.csv" if args.source == "x" else "comments_labeled.csv"
+        write_labeled_csv(comments, labels, probs, summary_path.with_name(name))
 
 
 if __name__ == "__main__":
