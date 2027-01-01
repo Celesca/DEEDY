@@ -284,12 +284,18 @@ the observable interaction process under this feed assumption.
       {Validate and apply};
     \node[box, fill=blue!7, below=3mm of apply] (store)
       {Timeline and action log};
+    \node[box, fill=blue!7, below=3mm of store] (report)
+      {Day-2 metrics and report};
+    \node[box, text width=19mm, fill=gray!8, left=3mm of report] (reference)
+      {Observed day~2};
     \draw[flowarrow] (feed) -- (route);
     \draw[flowarrow] (route) -| (abm);
     \draw[flowarrow] (route) -| (llm);
     \draw[flowarrow] (abm) |- (apply);
     \draw[flowarrow] (llm) |- (apply);
     \draw[flowarrow] (apply) -- (store);
+    \draw[flowarrow] (store) -- (report);
+    \draw[flowarrow] (reference) -- (report);
     \coordinate (feedback) at ([xshift=4mm]llm.east);
     \draw[flowarrow] (store.east) -- (store.east -| feedback)
       -- (feed.east -| feedback)
@@ -298,11 +304,14 @@ the observable interaction process under this feed assumption.
   \caption{Budgeted decision loop. The timeline starts with event
     seeds. The windowed controller reserves one LLM allocation per
     slot window. Development rollouts guide policy selection, and
-    the selected rules are frozen for testing.}
+    the selected rules are frozen for testing. After a rollout, the
+    report compares the simulated day~2 with the observed reference.}
   \Description{In an online loop, the clock and visible feed provide
     context to a budgeted router. It selects the stochastic or LLM
     policy, then the proposed action is validated and applied to the
-    timeline and action log. The updated timeline feeds the next slot.}
+    timeline and action log. The updated timeline feeds the next slot.
+    A separate scoring step takes the simulated and observed day-2
+    discussions and produces a report.}
   \label{fig:architecture}
 \end{figure}
 
@@ -407,6 +416,42 @@ and current scores and spends exactly $K$ calls. The follow-up
 reports score-triggered, window-deadline, and global quota-forced
 allocations so that the comparison with entropy shows how the
 controller actually used its budget.
+
+\subsection{From simulated actions to an evaluation report}
+\label{sec:report}
+
+A zero-shot LLM summary of the observed comments can surface
+recurring reactions, questions, and disagreements. DEEDY's
+report answers a different question about the simulation. At the
+same inference budget, does changing which decisions receive an
+LLM call yield a discussion closer to the observed reply patterns?
+The router changes when the LLM acts in a simulated trajectory.
+The resulting messages can alter what later agents see and reply
+to. Observed day~2 serves as the scoring reference.
+
+For event $e$ and shared rollout seed $z$, the report compares a
+router $\pi$ with a baseline $b$ under the same call budget $K$.
+For each endpoint $\ell\in\{\mathrm{group},\mathrm{system}\}$,
+the paired gain is
+\begin{equation}
+  \Delta_\ell(e,z;K)
+  = L_\ell(b;e,z,K) - L_\ell(\pi;e,z,K).
+  \label{eq:report-gain}
+\end{equation}
+A positive gain means the router lowered the measured loss.
+The report retains both losses as well as reply-subtree distance,
+hourly reply-timing distance, and comment and reply count errors.
+The linked decision ledger records call slots, routing scores,
+remaining quota, fallbacks, and generated reply parents. A
+reader can replay the simulated discussion and distinguish
+score-triggered calls from calls allocated under the quota or
+window deadline. For example, on the Doomsday revisit the
+two-call windowed router reduced system loss from $0.0951$ with
+entropy routing to $0.0860$, a gain of $0.0091$, below the
+$0.02$ meaningful-gain threshold
+(Section~\ref{sec:x-followup}). The report measures fidelity
+under interventions within the simulator. The quality of a
+summary of the observed comments is a separate evaluation target.
 
 \section{Experiments}
 
@@ -591,11 +636,10 @@ trajectory.
 
 \paragraph{Statistical comparison.}
 Pair methods on events and shared stochastic schedules. Report
-platform-stratified effects, paired differences with event-cluster
-uncertainty, and per-event results. The two endpoints are
-co-primary. Define improvement as comparator loss minus router
-loss. A joint claim requires a prespecified meaningful gain on
-both endpoints against the strongest simple comparator selected
+platform-stratified effects, paired gains from Eq.~\eqref{eq:report-gain}
+with event-cluster uncertainty, and per-event results. The two
+endpoints are co-primary. A joint claim requires a prespecified
+meaningful gain on both endpoints against the strongest simple comparator selected
 on development data, with checks on each macro component and
 visible volume. Report all prespecified comparator effects.
 Evidence that evolution itself helps requires gains over
