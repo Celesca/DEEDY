@@ -122,7 +122,7 @@ def project_genome(genome, mode):
         return tuple(genome[:3]) + (0.0,) * 6 + (genome[-1],)
     if mode == "context_only":
         return (0.0,) * 3 + tuple(genome[3:6]) + (genome[6],) * 3 + (genome[-1],)
-    if mode == "evolved":
+    if mode in ("evolved", "windowed_rank"):
         return tuple(genome)
     raise ValueError(f"unknown genome mode {mode!r}")
 
@@ -139,7 +139,8 @@ class Router:
     def __init__(self, kind, calls, slots, seed, genome=None):
         if not 0 <= calls <= slots:
             raise ValueError("call budget must be between zero and the slot count")
-        if kind not in ("abm", "uniform", "fixed", "entropy", "evolved", "group_only", "context_only"):
+        if kind not in ("abm", "uniform", "fixed", "entropy", "evolved", "group_only", "context_only",
+                        "scheduled", "windowed_rank"):
             raise ValueError(f"unknown router {kind!r}")
         if kind == "abm" and calls:
             raise ValueError("ABM-only requires zero calls")
@@ -147,18 +148,59 @@ class Router:
         self.remaining = calls
         self.slots = slots
         self.kind = kind
-        self.genome = project_genome(genome, kind) if kind in (
-            "evolved", "group_only", "context_only") else None
-        self.indices = (frozenset(Random(f"uniform/{seed}").sample(range(slots), calls))
-                        if kind == "uniform" else frozenset())
+        self.genome = None
+        self.indices = frozenset()
+        if kind == "uniform":
+            self.indices = frozenset(Random(f"uniform/{seed}").sample(range(slots), calls))
+        elif kind == "scheduled":
+            indices = tuple(genome)
+            if (len(indices) != calls or len(set(indices)) != calls
+                    or any(type(index) is not int or not 0 <= index < slots for index in indices)):
+                raise ValueError("scheduled routing requires distinct slot indices matching the quota")
+            self.genome = tuple(sorted(indices))
+            self.indices = frozenset(indices)
+        elif kind in ("evolved", "group_only", "context_only", "windowed_rank"):
+            self.genome = project_genome(genome, kind)
+        self.window = -1
+        self.past_scores = []
+
+    def genome_score(self, cohort, features, entropy):
+        group = COHORTS.index(cohort)
+        return (self.genome[group]
+                + sum(weight * value for weight, value in zip(self.genome[3:6], features))
+                + self.genome[6 + group] * entropy)
+
+    def choose_in_window(self, index, cohort, features, entropy):
+        window = ((index + 1) * self.calls - 1) // self.slots
+        if self.calls - self.remaining > window:
+            return False, None, None
+        if window != self.window:
+            self.window, self.past_scores = window, []
+        start = window * self.slots // self.calls
+        size = (window + 1) * self.slots // self.calls - start
+        position = index - start
+        observe_until = size // 4
+        deadline = 3 * (size - 1) // 4
+        if position >= deadline:
+            return True, None, None
+        score = self.genome_score(cohort, features, entropy)
+        rank = (sum((score > past) + 0.5 * (score == past) for past in self.past_scores)
+                / len(self.past_scores)) if self.past_scores else 0.5
+        self.past_scores.append(score)
+        if position < observe_until:
+            return False, None, None
+        threshold = 0.8 - 0.6 * (position - observe_until) / (deadline - observe_until)
+        return rank >= threshold, rank, threshold
 
     def choose(self, index, cohort, features, entropy):
         left = self.slots - index
         score, threshold = None, None
         decision = self.remaining == left
         if 0 < self.remaining < left:
-            if self.kind == "uniform":
+            if self.kind in ("uniform", "scheduled"):
                 decision = index in self.indices
+            elif self.kind == "windowed_rank":
+                decision, score, threshold = self.choose_in_window(index, cohort, features, entropy)
             else:
                 group = COHORTS.index(cohort)
                 if self.kind == "fixed":
@@ -166,11 +208,8 @@ class Router:
                 elif self.kind == "entropy":
                     score, threshold = entropy, 0.55
                 else:
-                    weights = self.genome
-                    score = (weights[group] + sum(weight * value for weight, value
-                                                  in zip(weights[3:6], features))
-                             + weights[6 + group] * entropy)
-                    threshold = weights[-1]
+                    score = self.genome_score(cohort, features, entropy)
+                    threshold = self.genome[-1]
                 threshold += PACING * (self.calls / self.slots - self.remaining / left)
                 decision = score > threshold
         if self.remaining == 0:

@@ -44,7 +44,7 @@ def write_json(path, data):
                     encoding="utf-8")
 
 
-def normalize(csv_path):
+def normalize(csv_path, panels=PANELS):
     with csv_path.open(encoding="utf-8-sig", newline="") as source:
         rows = list(csv.DictReader(source))
     for row in rows:
@@ -61,7 +61,7 @@ def normalize(csv_path):
 
     events = []
     coverage = {}
-    for split, event_id, topic, anchor_id in PANELS:
+    for split, event_id, topic, anchor_id in panels:
         roots = [row for row in visible if row["topic"] == topic and row["depth"] == "0"]
         anchor = next(row["at"] for row in roots if row["id"] == anchor_id)
         seeds = [row for row in roots if anchor - SEED_WINDOW_DAYS * DAY <= row["at"] <= anchor]
@@ -143,12 +143,7 @@ class LocalQwen:
         messages, aliases = build_prompt(self.settings, event, slot, seeds, feed, directed,
                                          conditioning, max_text)
         messages[0]["content"] += PARENT_RULE
-        key = tuple(message["content"] for message in messages)
-        if key not in self.cache:
-            self.cache[key] = self.generate(messages)
-            if len(self.cache) % 10 == 0:
-                print(f"Completed {len(self.cache)} unique local generations.", flush=True)
-        text, prompt_tokens, completion_tokens, error = self.cache[key]
+        text, prompt_tokens, completion_tokens, error = self.cached_generation(messages)
         usage = Usage(prompt_tokens, completion_tokens, 0.0, model=self.settings.model,
                       provider=self.settings.provider, wall_seconds=perf_counter() - start)
         if prompt_tokens > self.settings.max_input_tokens:
@@ -165,6 +160,14 @@ class LocalQwen:
         except (KeyError, TypeError, ValueError):
             return Completion(None, usage, "invalid_action_json")
         return Completion(Action(kind, aliases.get(alias), content.strip()), usage)
+
+    def cached_generation(self, messages):
+        key = tuple(message["content"] for message in messages)
+        if key not in self.cache:
+            self.cache[key] = self.generate(messages)
+            if len(self.cache) % 10 == 0:
+                print(f"Completed {len(self.cache)} unique local generations.", flush=True)
+        return self.cache[key]
 
 
 def main():

@@ -70,12 +70,30 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(facebook.day(1)[1].parent, facebook.day(1)[0].id)
 
     def test_each_router_fills_exact_quota(self):
-        for kind in ("uniform", "fixed", "entropy", "evolved", "group_only", "context_only"):
+        for kind in ("uniform", "fixed", "entropy", "evolved", "group_only", "context_only",
+                     "windowed_rank"):
             for calls in range(10):
                 router = Router(kind, calls, 9, 5, (2.0,) * len(GENES))
                 achieved = sum(router.choose(index, COHORTS[index % 3], (0, 0, 0), 0.0)[0]
                                for index in range(9))
                 self.assertEqual((achieved, router.remaining), (calls, 0), (kind, calls))
+
+    def test_scheduled_and_windowed_placement_replay(self):
+        with TraceStore(":memory:") as store:
+            for kind, genome in (("scheduled", (3, 21)), ("windowed_rank", (0.0,) * len(GENES))):
+                result = rollout(self.event, self.calibration, SimulationSettings(slots=25), store,
+                                 kind=kind, calls=2, llm=FakeModel(), seed=17, genome=genome)
+                slots = result.routing["call_slots"]
+                self.assertEqual(replay(store, result.id)["routing"]["call_slots"], slots)
+                if kind == "scheduled":
+                    self.assertEqual(slots, [3, 21])
+                else:
+                    self.assertEqual(len(slots), 2)
+                    self.assertLessEqual(slots[0], 8)
+                    self.assertGreaterEqual(slots[1], 12)
+                    self.assertLessEqual(slots[1], 21)
+            with self.assertRaisesRegex(ValueError, "distinct slot indices"):
+                Router("scheduled", 2, 25, 17, (3, 3))
 
     def test_support_counts_reply_roots_cohorts_and_independent_events(self):
         limits = SupportSettings(min_replies=2, min_roots=2, min_cohorts=3, min_test_events=2)
