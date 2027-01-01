@@ -34,10 +34,13 @@ cohorts and the fidelity of aggregate reply structure and timing on
 held-out event days. Uniform allocation, fixed cohort priority, and
 an uncertainty rule test the value of adaptive allocation, while
 budget-matched random and coordinate search test the value of
-evolution. A secondary experiment varies access to observed first-day
-context, and a budget sweep measures marginal fidelity gains.
-The pipeline has been tested on synthetic traces. Empirical
-evaluation is pending.
+evolution. An exploratory X follow-up uses one call per slot window
+to limit end-of-rollout quota forcing. At two calls, the windowed
+router improved cohort and system fidelity on a Doomsday revisit
+relative to the original router. Its gains over the entropy
+baseline fell below the meaningful-gain threshold. A separate
+first-day activity adjustment reduced post-count error across
+four other events. Confirmatory evaluation remains open.
 \end{abstract}
 
 \ccsdesc[500]{Computing methodologies~Multi-agent systems}
@@ -91,7 +94,8 @@ The paper makes three contributions.
   allocation, fixed cohort priority, and an entropy rule at the same
   number of LLM calls. We separately compare genetic, random, and
   coordinate search to test whether evolution helps find better
-  routing rules within the same search budget.
+  routing rules within the same search budget. We also evaluate
+  a windowed rank controller that reuses the learned score.
 
   \item \textbf{Temporal validation with and without first-day evidence.}
   We measure cohort reactions and reply structure and timing against
@@ -291,9 +295,10 @@ the observable interaction process under this feed assumption.
       -- (feed.east -| feedback)
       -- node[midway, above, annotation] {next slot} (feed.east);
   \end{tikzpicture}
-  \caption{Budgeted decision loop. The timeline is initialized from
-    event seeds. During development, scored rollouts guide selection
-    of the routing rule. During test, the rule is frozen.}
+  \caption{Budgeted decision loop. The timeline starts with event
+    seeds. The windowed controller reserves one LLM allocation per
+    slot window. Development rollouts guide policy selection, and
+    the selected rules are frozen for testing.}
   \Description{In an online loop, the clock and visible feed provide
     context to a budgeted router. It selects the stochastic or LLM
     policy, then the proposed action is validated and applied to the
@@ -318,6 +323,7 @@ timeout consumes its call and falls back to the rule-based policy.
 A pass is recorded in the action log and adds no public message.
 
 \subsection{Evolving a budgeted router}
+\label{sec:evolved-router}
 
 At slot $t$ for agent $i$, let $g_i$ be its predeclared cohort,
 $x_{it}$ be available context features, and $H_{it}$ be the entropy
@@ -326,6 +332,7 @@ score is
 \begin{equation}
   s_\theta(i,t)=\alpha_{g_i}+\beta^\top x_{it}
     +\gamma_{g_i}H_{it}.
+  \label{eq:router-score}
 \end{equation}
 Features can include the number of recent visible replies, the
 age of the newest available thread message, and time since the
@@ -360,6 +367,46 @@ on separate selection events or seeds, then freeze the rule. Match
 candidate evaluations, per-candidate rollout budgets, and selection
 rules for genetic, random, and local search. Record both cost to
 discover a policy and cost to deploy it.
+
+\subsection{Windowed rank routing}
+\label{sec:windowed-router}
+
+The global quota can force calls at the end of a rollout when
+eligible scores stay below the threshold. The follow-up controller
+reserves one call in each of $K$ consecutive windows of the $N$
+scored slots. For $K=2$, this gives one call to each half of the
+slot sequence. For $K=4$, each quarter gets one call. The windows
+contain approximately equal numbers of slots. Their elapsed time
+can vary with the activation schedule.
+
+For zero-based window $w$, the slot boundaries are
+$b_w=\lfloor wN/K\rfloor$ and $b_{w+1}=\lfloor(w+1)N/K\rfloor$.
+With window length $m=b_{w+1}-b_w$ and within-window position $j$,
+the router observes the first $q=\lfloor m/4\rfloor$ scores before
+considering a call. It reuses the frozen score in
+Eq.~\eqref{eq:router-score}. For $j\geq q$, the empirical
+mid-rank of the current score $s_j$ among the earlier scores in
+that window is
+\begin{equation}
+  r_j=\frac{1}{j}\sum_{\ell<j}
+  \left(\mathbf{1}\{s_\ell<s_j\}
+  +\tfrac{1}{2}\mathbf{1}\{s_\ell=s_j\}\right).
+  \label{eq:window-rank}
+\end{equation}
+An empty comparison set has rank $0.5$. Before deadline
+$d=\lfloor3(m-1)/4\rfloor$, allocate the call at the first eligible
+slot for which
+\begin{equation}
+  r_j \geq 0.8 - 0.6\,\frac{j-q}{d-q}, \qquad q\leq j<d.
+  \label{eq:window-threshold}
+\end{equation}
+The threshold relaxes toward $0.2$ as the deadline approaches.
+If the window still has its call at $j=d$, allocate it there.
+All other slots use the stochastic policy. This rule uses past
+and current scores and spends exactly $K$ calls. The follow-up
+reports score-triggered, window-deadline, and global quota-forced
+allocations so that the comparison with entropy shows how the
+controller actually used its budget.
 
 \section{Experiments}
 
@@ -417,9 +464,9 @@ risk that discussion text occurred in LLM pretraining.
     Uniform & Select $K$ of the shared slots uniformly without replacement. \\
     Fixed cohort & Prioritize cohorts using pre-event activity and the
       same budget controller. \\
-    Uncertainty & Rank opportunities by stochastic-policy entropy with
+    Uncertainty & Threshold stochastic-policy entropy with
       the same budget controller. \\
-    Random search & Sample candidate genomes under the same search budget. \\
+    Random search & Sample new genomes with a matched evaluation budget. \\
     Local search & Tune the same genome by coordinate perturbations
       under the same search budget. \\
     \bottomrule
@@ -558,6 +605,130 @@ Report seeds, configuration, search traces, and a reproducible artifact
 with synthetic fixtures and approved aggregate results where
 raw records cannot be shared.
 
+\section{Exploratory X Follow-up}
+\label{sec:x-followup}
+
+\subsection{Executed protocol}
+
+\paragraph{Data and temporal split.}
+The pilot used a local X export of 43,730 rows across 20
+discussion topics. For each selected event, form day~1 and day~2
+as consecutive 24-hour windows from the designated seed post.
+Include observed seed posts from the seven days ending at that
+anchor and score visible English messages with resolvable parent
+chains. Derive activity cohorts from the preceding 30 days of
+recorded activity (zero, one or two, and three or more posts).
+Require at least four resolved top-level comments and four
+nested replies on day~2 and at least three contributing authors
+per scored cohort. Only the cohort with no recorded prior
+activity qualified on the test topics. The pilot used the frozen
+lexical reaction codebook for scoring.
+
+KPop Demon Hunters supplied ABM activity profiles, text templates,
+and calibration rollouts. The Labubu movie discussion supplied the
+separate policy-selection rollouts. The fresh tests used four
+later discussions from the export covering a UnitedHealthcare
+follow-up, Pope Leo XIV, Jensen Huang, and the Astra launch. Avengers:
+Doomsday was a separate revisit because the original Doomsday
+result motivated the controller change. The Doomsday anchor was
+the latest supplied seed post on December~19, 2026 at 17{:}11 UTC.
+Its four launch seeds and 25 day-2 comments and 14 day-2 nested
+replies were retained under the same parent and language rules.
+
+\paragraph{Live comparisons.}
+Each simulation day used 48 ordered decision slots. The matched
+arms shared an ABM-only day-1 warm-up, the rollout schedules, the
+zero-shot day-2 condition, and a local Qwen3-VL-2B-Instruct
+checkpoint with greedy decoding. Development used seeds 17 and
+29, and test used seeds 17, 29, and 53. The main panel compared
+the original frozen genetic router and windowed rank with
+entropy, uniform, fixed cohort, and scheduled first-two,
+last-two, and evenly spread controls. The zero-call ABM was the
+reference for simulation without inference. At four calls the
+sensitivity panel compared windowed rank, entropy, and uniform
+under the same four-call budget.
+
+The original genetic, random, and coordinate searches had all
+frozen the same shared initial candidate. Windowed rank reused
+its score weights throughout this follow-up. A separate
+development grid crossed first-window indices $\{0,12,18\}$ with
+second-window indices $\{24,36,42\}$, using zero-based slots.
+Select one schedule by Eq.~\eqref{eq:fitness} and one by
+$F + 0.10V$, where $V$ is mean absolute log-count error across
+comments and replies. The frozen choices were $(0,24)$ and
+$(12,36)$, respectively. Entropy had the lowest selection loss
+among the three original simple adaptive or randomized
+baselines. Test comparisons used paired schedules and gave
+equal weight to each fresh event. The joint-gain margin was
+$0.02$ on each endpoint, with component and volume checks as
+specified above.
+
+\paragraph{Activation sensitivity.}
+A separate zero-call experiment used 12 rollout seeds per
+event. It compared 48 slots with a single slot count tuned for
+development log-volume error (36 slots), and with a count
+conditioned on observed day-1 volume. The latter multiplied
+the day-1 count by the development day-2 to day-1 message
+ratio and divided by the ABM's development publication rate.
+It rounded the result and clipped it to $[24,192]$ slots for
+both simulated days. The volume signal came from day~1 only.
+
+\subsection{Results and limitations}
+
+\begin{table}[t]
+  \caption{Two-call follow-up losses on four fresh X events and the
+    Doomsday revisit. Lower is better. The ABM uses zero calls.}
+  \label{tab:x-followup}
+  \small
+  \centering
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    & \multicolumn{2}{c}{Fresh X events} & \multicolumn{2}{c}{Doomsday revisit} \\
+    \cmidrule(lr){2-3}\cmidrule(l){4-5}
+    Policy & Cohort & System & Cohort & System \\
+    \midrule
+    Zero-call ABM & 0.0904 & 0.1582 & 0.0830 & 0.0978 \\
+    Original genetic & 0.0949 & 0.1496 & 0.0868 & 0.1159 \\
+    Entropy & 0.0968 & 0.1582 & 0.0747 & 0.0951 \\
+    Uniform & 0.0943 & 0.1529 & 0.0735 & 0.1060 \\
+    Fixed cohort & 0.0907 & 0.1493 & 0.0841 & 0.0895 \\
+    Windowed rank & 0.0915 & 0.1536 & 0.0731 & 0.0860 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+On the Doomsday revisit, the original router spent five of six
+calls under the global quota rule. Windowed rank triggered all
+six calls by score before their window deadlines. At the same
+two-call budget, the cohort and system losses improved from
+$0.0868$ to $0.0731$ and from $0.1159$ to $0.0860$
+(Table~\ref{tab:x-followup}). Gains relative to entropy were
+$0.0016$ and $0.0091$. Across the four fresh events, the
+two-call windowed router removed all 16 global quota-forced
+allocations seen in the original router. Its mean gains over
+entropy were $0.0053$ and $0.0047$. Fixed cohort attained the
+lowest mean combined loss on the fresh events at two calls.
+
+At four calls, windowed rank had lower losses than entropy on
+both endpoints in each fresh event. The mean gains were
+$0.0038$ and $0.0121$, with a two-sided paired sign-flip
+$p=0.125$ for each endpoint across four events. The pilot
+estimates fell below the joint-gain margin. In the zero-call
+experiment, day-1-scaled activation reduced mean log-volume
+error on the fresh events from $0.7859$ to $0.4214$. It
+increased volume error on Doomsday, and mean system loss on the
+fresh events stayed close to the 48-slot reference.
+
+The live follow-up replayed 264 rollouts and verified all 584
+allocated calls, including 54 fallbacks to the ABM. The
+activation experiment replayed 372 zero-call rollouts. The
+fresh events and Doomsday revisit support descriptive
+comparisons. The revisit does not provide an independent test
+of the design change. The follow-up used one platform, one
+checkpoint, and the unaudited lexical reaction codebook, so a
+larger event panel and a blinded coding audit are needed for
+the primary fidelity claim.
+
 \section{Scope and Status}
 
 The protocol targets public, visible event conversations under a
@@ -567,18 +738,23 @@ selection through holdout scoring and replay. It exercised 62 live
 decision calls with the planned quotas and zero fallbacks. The live
 test used a single fictional holdout event, one search seed, and one
 candidate beyond the shared initialization per optimizer. These
-checks establish software behavior. Empirical validation requires
-audited traces, validated reaction labels, and multiple independent
-events and search seeds.
+checks establish software behavior. The X follow-up in
+Section~\ref{sec:x-followup} identifies allocation and volume
+effects under a small pilot protocol. Confirmatory evaluation
+requires audited traces, validated reaction labels, and multiple
+independent events and search seeds.
 
 \paragraph{Research software.}
 OpenAI ChatGPT assisted the implementation of the simulator,
 optimizer comparisons, trace replay, and evaluation harness, and
 helped verify the synthetic smoke test. The study configuration and
 inference ledger identify the decision model and deployment settings.
-The planned artifact includes commands for a synthetic run, a
-fixed trace for credential-free replay, and approved data or
-aggregates for regenerating the main figures
+Each local pilot writes a machine-readable report and a replayable
+SQLite decision ledger. The accompanying architecture guide maps
+these outputs to the input audit, frozen policy configuration,
+and human-readable results. The planned artifact includes commands
+for a synthetic run, a fixed trace for credential-free replay, and
+approved data or aggregates for regenerating the main figures
 \cite{daros2026reproducibility}.
 
 \begin{acks}
