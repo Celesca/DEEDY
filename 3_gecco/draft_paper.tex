@@ -40,7 +40,10 @@ router improved cohort and system fidelity on a Doomsday revisit
 relative to the original router. Its gains over the entropy
 baseline fell below the meaningful-gain threshold. A separate
 first-day activity adjustment reduced post-count error across
-four other events. Confirmatory evaluation remains open.
+four other events. A GLM budget sweep reached its lowest
+combined loss at intermediate budgets, while routing every slot
+to the LLM substantially worsened fidelity. Confirmatory
+evaluation remains open.
 \end{abstract}
 
 \ccsdesc[500]{Computing methodologies~Multi-agent systems}
@@ -114,11 +117,11 @@ The paper makes three contributions.
 
   \item \textbf{A budget--fidelity comparison.}
   We sweep the fraction of decisions assigned to the LLM, using the
-  zero-call ABM as a reference. The sweep measures the marginal
-  fidelity gained from additional calls and actual inference spend.
-  We describe an elbow only if diminishing returns recur across
-  development events and seeds. A Pareto analysis is conditional on
-  a reproducible trade-off between cohort and system fidelity.
+  zero-call ABM and the all-slot LLM condition as references. The
+  sweep measures how both fidelity endpoints change with call
+  budget and records reported inference spend. We identify the
+  nondominated tested budgets and check for a stable knee in the
+  combined loss curve.
 \end{enumerate}
 
 Our main hypothesis requires a meaningful gain on both fidelity
@@ -600,16 +603,35 @@ seed. This measures whether evidence changes the value of
 targeted allocation beyond any common improvement in both arms.
 
 \subsection{Inference budget and diminishing returns}
+\label{sec:budget-method}
 
 Sweep $K/N$ on development events. Compare the frozen evolved router
 and the simple allocation rules at each budget, and anchor the curve
-with the zero-call ABM. An all-LLM rollout is a reference if compute
-permits. Plot both endpoints against completed calls and billed
-spend, and compare fidelity at overlapping costs when spend differs.
-Treat a change in marginal improvement as exploratory unless it
-recurs across events and seeds. A Pareto analysis is reserved for
-a persistent trade-off at comparable cost. The confirmatory budget
-is selected on development data.
+with the zero-call ABM and a full-budget condition where $K=N$.
+In the full-budget condition, every scored slot invokes the LLM.
+The day-1 warm-up remains stochastic and an invalid response still
+uses its allocation and falls back to the ABM. Report both
+endpoints against allocated calls, with provider-reported spend
+and counts of calls with missing usage.
+
+For a fixed router family, the exploratory Pareto frontier
+minimizes the vector $(K,\overline L_{\mathrm{group}},
+\overline L_{\mathrm{system}})$ over the tested budgets.
+A budget is dominated if another setting is at least as good on
+all three quantities and strictly better on at least one. The
+frontier describes the observed operating choices and preserves
+the two fidelity endpoints. Report volume errors alongside it.
+
+A knee is a different question about where gains taper off on one
+curve. For the combined loss in Eq.~\eqref{eq:fitness}, we use a
+discrete Kneedle-style check \cite{satopaa2011kneedle} on a
+nonincreasing raw loss curve. It compares normalized gain
+with normalized budget and looks for a peak in their difference
+that subsequently falls by more than one mean normalized grid
+step ($S=1$). A nonmonotone or flat curve yields no knee. To
+report a stable pilot knee, require the pooled, individual seed,
+and leave-one-event-out curves to identify the same budget.
+Select the confirmatory budget on development data.
 
 \subsection{Endpoints and inference}
 
@@ -788,6 +810,95 @@ checkpoint, and the unaudited lexical reaction codebook, so a
 larger event panel and a blinded coding audit are needed for
 the primary fidelity claim.
 
+\section{GLM Budget--Fidelity Pilot}
+\label{sec:glm-budget}
+
+We applied the budget analysis of Section~\ref{sec:budget-method}
+to GLM~5.3~Flash on OpenRouter's Z.AI FP8 endpoint. Each rollout
+used 48 day-1 ABM warm-up slots and 48 scored day-2 slots.
+We swept $K\in\{0,2,4,8,12,24,36,48\}$ with the frozen windowed
+rank rule and identical activation schedules across budgets.
+This covers zero inference through a call at every scored slot.
+The two rollout seeds were 17 and 29. We averaged the four X
+comparison topics of Section~\ref{sec:x-followup} by event and
+reported the Doomsday revisit separately. This is a within-panel
+budget sensitivity experiment for one routing family and one
+checkpoint. The model used minimal reasoning and a 384-token
+completion limit.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/glm_budget_fidelity.pdf}
+  \caption{GLM~5.3~Flash budget sweep. Panels (a) and (b) show
+    mean losses for the four comparison topics and the Doomsday
+    revisit. Panel (c) marks budgets by whether they are
+    dominated on calls, cohort loss, and system loss. Panel (d)
+    shows mean absolute log-count error across comments and
+    nested replies. The share refers to day-2 call allocations.}
+  \Description{Four plots show a low-budget region with the
+    lowest combined loss and sharply worse combined scores at
+    higher budgets. A row for each panel identifies tested
+    Pareto-efficient call counts. The volume plot shows a large
+    increase for Doomsday at the full budget.}
+  \label{fig:glm-budget}
+\end{figure*}
+
+Across the four comparison topics, 12 calls (25\%) gave the
+lowest mean combined loss, $0.1142$, compared with $0.1195$ for
+the zero-call ABM and $0.2475$ at 48 calls
+(Figure~\ref{fig:glm-budget}). Gains against the ABM at 12 calls
+were $0.0023$ for cohort and $0.0085$ for system. Their
+descriptive event-bootstrap intervals were $[-0.0067,0.0106]$
+and $[-0.0039,0.0218]$. Four calls gave the lowest system loss,
+$0.1473$. The empirical Pareto set was $\{0,4,8,12\}$.
+On the Doomsday revisit, four calls gave the lowest combined
+loss, $0.0777$, versus $0.0902$ at zero calls and $0.2691$ at
+48 calls. The Pareto set was $\{0,4\}$. The raw combined-loss
+curves were nonmonotone on both panels and the Kneedle-style
+rule identified no stable knee.
+
+At full budget, GLM issued 335 replies and 47 comments across
+382 accepted actions. The two full-budget Doomsday runs had
+zero fallbacks and averaged 1.5 top-level comments and 46.5
+nested replies against 25 and 14 in the reference. The log-count
+error exposes this shift even when normalized reply timing and
+structure yield a similar system loss. At 24 and 36 calls the
+windows contained at most two slots, and deadlines placed every
+call. At 48 calls the allocation is fixed to all slots. These
+conditions test the windowed policy at increasing budgets.
+
+All 80 rollouts replayed and verified 1,340 allocations,
+including 275 ABM fallbacks. OpenRouter reported \$0.09989
+for 1,075 calls, with usage missing for 265. The pilot therefore
+uses allocated calls as its resource axis. The results support
+comparing intermediate and full budgets on both endpoints
+and auditing the action mix before choosing a deployment budget.
+
+\section{All-Topic Launch-Window Budget Sweep}
+\label{sec:all-topics}
+
+We extended the GLM budget sweep to all 20 topics in the X export.
+Five topics had no seed window that satisfied the day-2 support
+rule. We therefore used a common launch-window rule for the
+dataset-wide comparison. For each topic, select the earliest
+visible seed whose first 24 hours contain at least four resolved
+top-level comments, four nested replies, and three authors in a
+scorable cohort. This rule admitted every topic. The simulator
+starts with the seed posts, routes calls during this first day,
+and scores only this 24-hour window. Doomsday has the same weight
+as every other topic.
+
+We fit the stochastic policy on the other 19 topics for each
+target topic. This leave-one-topic-out procedure is retrospective
+and admits calibration events from later dates. We used the
+windowed controller with a fixed ABM entropy score so its weights
+did not depend on the earlier experiments. The sweep covered the
+same eight budgets, from zero to 48 calls, with 48 scored slots
+and paired seeds 17 and 29 throughout. Nineteen reference windows
+contain more than 48 visible messages. The distributional losses
+therefore measure fidelity under a fixed capacity, with count
+errors reported as a separate check.
+
 \section{Scope and Status}
 
 The protocol targets public, visible event conversations under a
@@ -823,7 +934,7 @@ The authors are responsible for the final writing and for
 verifying the sources, methods, and manuscript.
 \end{acks}
 
-\begin{thebibliography}{26}
+\begin{thebibliography}{27}
 
 \bibitem[Charlton et~al.(2016)]{charlton2016}
 Nathaniel Charlton, Colin Singleton, and Danica Vukadinovi\'c Greetham. 2016.
@@ -962,6 +1073,15 @@ of Agent-Based Model Calibration.
 \newblock \emph{Journal of Artificial Societies and Social Simulation}
 24, 3, Article 4.
 \newblock \url{https://doi.org/10.18564/jasss.4606}.
+
+\bibitem[Satop\"a\"a et~al.(2011)]{satopaa2011kneedle}
+Ville Satop\"a\"a, Jeannie Albrecht, David Irwin, and Barath Raghavan.
+2011.
+\newblock Finding a \textquotedblleft Kneedle\textquotedblright\ in a Haystack:
+Detecting Knee Points in System Behavior.
+\newblock In \emph{Proceedings of the 31st International Conference on
+Distributed Computing Systems Workshops}. IEEE, 166--171.
+\newblock \url{https://doi.org/10.1109/ICDCSW.2011.20}.
 
 \bibitem[Schelling(1971)]{schelling1971}
 Thomas C. Schelling. 1971.

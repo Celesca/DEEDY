@@ -17,10 +17,17 @@ class SimulationSettings:
     feed_size: int = 6
     directed_size: int = 3
     max_text: int = 280
+    warmup_days: int = 1
 
     def __post_init__(self):
         if min(self.slots, self.feed_size, self.directed_size, self.max_text) < 1:
             raise ValueError("slots, feed sizes and maximum text length must be positive")
+        if type(self.warmup_days) is not int or self.warmup_days not in (0, 1):
+            raise ValueError("warmup_days must be zero or one")
+
+    @property
+    def scored_day(self):
+        return self.warmup_days + 1
 
 
 @dataclass(frozen=True)
@@ -130,12 +137,16 @@ def rollout(event, calibration, settings, store, *, seed, kind, calls=0, llm=Non
         raise ValueError(f"{event.key}: launch seed required")
     if condition not in ("zero_shot", "one_day") or delay < 0:
         raise ValueError("unknown conditioning or negative feed delay")
+    if condition == "one_day" and not settings.warmup_days:
+        raise ValueError("observed day-one context requires scoring day two")
     if calls and llm is None:
         raise ValueError("positive call budget requires OpenRouter")
     if calibration.max_text != settings.max_text:
         raise ValueError("calibration and simulation text limits must match")
     start = perf_counter()
-    schedules = tuple(calibration.schedule(event, day, settings.slots, seed) for day in (1, 2))
+    scored_day = settings.scored_day
+    schedules = tuple(calibration.schedule(event, day, settings.slots, seed)
+                      for day in range(1, scored_day + 1))
     router = Router(kind, calls, settings.slots, f"{event.key}/{seed}", genome)
     manifest = {
         "event_id": event.id, "platform": event.platform, "split": event.split,
@@ -146,7 +157,7 @@ def rollout(event, calibration, settings, store, *, seed, kind, calls=0, llm=Non
         "model": asdict(llm.settings) if llm and calls else None,
     }
     identifier = store.begin(manifest)
-    timeline = Timeline(event.seeds, settings, delay, event.anchor + DAY)
+    timeline = Timeline(event.seeds, settings, delay, event.anchor + settings.warmup_days * DAY)
     conditioning = day_one_context(event) if condition == "one_day" else None
     decisions = []
     cohorts = {}
@@ -159,9 +170,9 @@ def rollout(event, calibration, settings, store, *, seed, kind, calls=0, llm=Non
                                                       event.seeds, feed, len(directed))
             features = timeline.features(slot, feed)
             entropy = action_entropy(probabilities)
-            available_calls = router.remaining if day == 2 else 0
+            available_calls = router.remaining if day == scored_day else 0
             routed, score, threshold = (router.choose(index, slot.cohort, features, entropy)
-                                        if day == 2 else (False, None, None))
+                                        if day == scored_day else (False, None, None))
             usage, fallback, action = None, None, None
             if routed:
                 completion = llm.decide(event, slot, event.seeds, feed, directed, conditioning,
@@ -196,7 +207,7 @@ def rollout(event, calibration, settings, store, *, seed, kind, calls=0, llm=Non
     return Rollout(identifier, tuple(timeline.posts), cohorts,
                    summarize_usage(decisions, perf_counter() - start),
                    routing_diagnostics(decisions, anchor=event.anchor, slots=settings.slots,
-                                       seed_count=len(event.seeds)))
+                                       seed_count=len(event.seeds), scored_day=scored_day))
 
 
 def replay(store, identifier, *, include_message_provenance=False):
@@ -204,7 +215,8 @@ def replay(store, identifier, *, include_message_provenance=False):
     settings = SimulationSettings(**manifest["settings"])
     seeds = tuple(Message(**row) for row in manifest["seeds"])
     schedule = [row for phase in manifest["schedule"] for row in phase]
-    timeline = Timeline(seeds, settings, manifest["delay_seconds"], manifest["anchor"] + DAY)
+    timeline = Timeline(seeds, settings, manifest["delay_seconds"],
+                        manifest["anchor"] + settings.warmup_days * DAY)
     router = Router(manifest["kind"], manifest["calls"], settings.slots,
                     f"{manifest['platform']}/{manifest['event_id']}/{manifest['replicate']}",
                     manifest["genome"])
@@ -217,10 +229,10 @@ def replay(store, identifier, *, include_message_provenance=False):
         expected = [seed.id for seed in seeds] + [message.id for message in feed]
         features = timeline.features(slot, feed)
         entropy = action_entropy(row["probabilities"])
-        available_calls = router.remaining if day == 2 else 0
+        available_calls = router.remaining if day == settings.scored_day else 0
         routed, score, threshold = (
             router.choose(position % settings.slots, slot.cohort, features, entropy)
-            if day == 2 else (False, None, None)
+            if day == settings.scored_day else (False, None, None)
         )
         action = Action(**row["action"])
         if (row["position"] != position or row["day"] != day
@@ -242,7 +254,7 @@ def replay(store, identifier, *, include_message_provenance=False):
         "manifest": manifest, "complete": complete, "decisions": len(entries),
         "public": [asdict(message) for message in timeline.posts], "usage": summarize_usage(entries),
         "routing": routing_diagnostics(entries, anchor=manifest["anchor"], slots=settings.slots,
-                                       seed_count=len(seeds)),
+                                       seed_count=len(seeds), scored_day=settings.scored_day),
     }
     if include_message_provenance:
         result["message_provenance"] = {

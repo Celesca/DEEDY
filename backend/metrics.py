@@ -114,9 +114,9 @@ def reply_wasserstein(left, right):
     return min(1.0, distance / 23)
 
 
-def score(event, rollout, settings):
-    observed = event.day(2)
-    start = event.anchor + DAY
+def score(event, rollout, settings, *, day=2):
+    observed = event.day(day)
+    start = event.anchor + (day - 1) * DAY
     simulated = tuple(row for row in rollout.public if start <= row.at < start + DAY)
     actual_authors = authors_by_cohort(observed, lambda actor: event.cohort(actor, settings.high_activity))
     simulated_authors = authors_by_cohort(simulated, rollout.cohorts.__getitem__)
@@ -148,7 +148,7 @@ def score(event, rollout, settings):
         }
     eligible_losses = [row["jsd"] for row in cohorts.values() if row["eligible"]]
     if not eligible_losses:
-        raise ValueError(f"{event.key}: no day-2 cohort meets the minimum author support")
+        raise ValueError(f"{event.key}: no day-{day} cohort meets the minimum author support")
     group_loss = mean(eligible_losses)
     trees = jsd(probability(subtrees(observed, settings)), probability(subtrees(simulated, settings)))
     observed_replies = hourly_replies(observed, start)

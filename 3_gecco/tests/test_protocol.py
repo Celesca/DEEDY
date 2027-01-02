@@ -9,7 +9,8 @@ from backend.data import COHORTS, DAY, Message, load_event, load_events
 from backend.diagnostics import SupportSettings, observed_support, repeatability
 from backend.experiment import StudySettings, partitions, planned_study_calls, run_study
 from backend.metrics import (
-    MetricSettings, audit_coded_sample, author_distribution, blinded_sample, jsd, reply_wasserstein, subtrees,
+    MetricSettings, audit_coded_sample, author_distribution, blinded_sample, jsd, reply_wasserstein,
+    score, subtrees,
 )
 from backend.openrouter import Completion, ModelSettings, OpenRouter, Usage
 from backend.policies import Action, Calibration, GENES, Router, Slot
@@ -104,6 +105,27 @@ class ProtocolTests(unittest.TestCase):
             partitions(self.events, MetricSettings(), study=True, support=SupportSettings(min_test_events=3))
         with self.assertRaisesRegex(ValueError, "day_2_roots"):
             partitions(self.events, MetricSettings(), study=False, support=SupportSettings(min_roots=3))
+
+    def test_launch_day_routing_scoring_and_replay(self):
+        settings = SimulationSettings(slots=3, warmup_days=0)
+        with TraceStore(":memory:") as store:
+            result = rollout(self.event, self.calibration, settings, store,
+                             kind="uniform", calls=2, llm=FakeModel(), seed=17)
+            checked = replay(store, result.id)
+            self.assertTrue(checked["complete"])
+            self.assertEqual(checked["decisions"], 3)
+            self.assertEqual(checked["usage"]["calls"], 2)
+            self.assertEqual(checked["routing"], result.routing)
+            self.assertIn("day_1_slots_with_reply_target", result.routing)
+            with self.assertRaisesRegex(ValueError, "requires scoring day two"):
+                rollout(self.event, self.calibration, settings, store, kind="uniform",
+                        calls=2, llm=FakeModel(), seed=17, condition="one_day")
+
+        launch_metrics = score(self.event, result, MetricSettings(), day=settings.scored_day)
+        self.assertEqual(sum(count["observed"] for count in launch_metrics["counts"].values()),
+                         len(self.event.day(1)))
+        self.assertEqual(sum(count["simulated"] for count in launch_metrics["counts"].values()),
+                         len(result.public))
 
     def test_feedback_replay_and_conditioned_prompt_do_not_import_observed_posts(self):
         llm = FakeModel()

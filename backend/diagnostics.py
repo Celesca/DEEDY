@@ -47,37 +47,37 @@ def observed_support(event, high_activity, min_authors, limits):
     }
 
 
-def routing_diagnostics(entries, *, anchor, slots, seed_count):
+def routing_diagnostics(entries, *, anchor, slots, seed_count, scored_day=2):
     offers_by_cohort = dict.fromkeys(COHORTS, 0)
     calls_by_cohort = dict.fromkeys(COHORTS, 0)
     offers_by_hour, calls_by_hour = [0] * 24, [0] * 24
     call_slots = []
     reply_opportunities = forced_calls = 0
     for row in entries:
-        if row["day"] != 2:
+        if row["day"] != scored_day:
             continue
-        hour = (row["at"] - anchor - DAY) // 3600
+        hour = (row["at"] - anchor - (scored_day - 1) * DAY) // 3600
         cohort = row["cohort"]
         offers_by_cohort[cohort] += 1
         offers_by_hour[hour] += 1
         reply_opportunities += len(row["visible_ids"]) > seed_count
         if row["route"] == "llm":
-            position = row["position"] - slots
+            position = row["position"] % slots
             call_slots.append(position)
             calls_by_cohort[cohort] += 1
             calls_by_hour[hour] += 1
             forced_calls += row["calls_left_before"] == slots - position
     return {
-        "day_2_slots_with_reply_target": reply_opportunities,
+        f"day_{scored_day}_slots_with_reply_target": reply_opportunities,
         "forced_calls": forced_calls, "call_slots": call_slots,
         "offers_by_cohort": offers_by_cohort, "calls_by_cohort": calls_by_cohort,
         "offers_by_hour": offers_by_hour, "calls_by_hour": calls_by_hour,
     }
 
 
-def routing_totals(rows):
+def routing_totals(rows, *, scored_day=2):
     totals = {}
-    for key in ("day_2_slots_with_reply_target", "forced_calls"):
+    for key in (f"day_{scored_day}_slots_with_reply_target", "forced_calls"):
         totals[key] = sum(row[key] for row in rows)
     for key in ("calls_by_cohort", "offers_by_cohort"):
         totals[key] = {group: sum(row[key][group] for row in rows) for group in COHORTS}

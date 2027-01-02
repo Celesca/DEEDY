@@ -88,13 +88,13 @@ def evaluate(events, seeds, calibration, settings, metrics, store, llm, *, kind,
                              calls=calls, llm=llm, genome=genome, condition=condition, delay=delay, tag=tag)
             rows.append({"event_id": event.id, "platform": event.platform, "seed": seed,
                          "rollout_id": result.id, "usage": result.usage, "routing": result.routing,
-                         **score(event, result, metrics)})
+                         **score(event, result, metrics, day=settings.scored_day)})
     return {
         "kind": kind, "condition": condition, "delay_seconds": delay, "calls_per_rollout": calls,
         "group_loss": platform_mean((row["platform"], row["group_loss"]) for row in rows),
         "system_loss": platform_mean((row["platform"], row["system_loss"]) for row in rows),
         "fitness": platform_mean((row["platform"], row["fitness"]) for row in rows),
-        "routing": routing_totals([row["routing"] for row in rows]),
+        "routing": routing_totals([row["routing"] for row in rows], scored_day=settings.scored_day),
         "usage": usage_total(row["usage"] for row in rows), "rows": rows,
     }
 

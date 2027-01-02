@@ -140,10 +140,12 @@ class RolloutBuffer:
         return identifier
 
 
-def run_panel(arms, events, seeds, calibration, settings, metrics, store, llm, *, workers=None):
+def run_panel(arms, events, seeds, calibration, settings, metrics, store, llm, *, workers=None,
+              calibration_for_event=None):
     def trial(event, seed, name, kind, calls, genome):
         buffer = RolloutBuffer()
-        outcome = rollout(event, calibration, settings, buffer, seed=seed, kind=kind, calls=calls,
+        event_calibration = calibration if calibration_for_event is None else calibration_for_event[event.id]
+        outcome = rollout(event, event_calibration, settings, buffer, seed=seed, kind=kind, calls=calls,
                           llm=llm, genome=genome, tag=name)
         return buffer, outcome
 
@@ -165,7 +167,7 @@ def run_panel(arms, events, seeds, calibration, settings, metrics, store, llm, *
             rows[name].append({
                 "platform": event.platform, "event_id": event.id, "seed": seed, "rollout_id": identifier,
                 "usage": rollout_result.usage, "routing": rollout_result.routing,
-                **score(event, rollout_result, metrics),
+                **score(event, rollout_result, metrics, day=settings.scored_day),
             })
     return {name: {"arm": arms[name], "rows": arm_rows,
                    "usage": usage_total(row["usage"] for row in arm_rows),
