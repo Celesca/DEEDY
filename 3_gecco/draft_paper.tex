@@ -1,0 +1,1151 @@
+% Build from this directory with pdflatex draft_paper.tex (run twice).
+\documentclass[dvipsnames,format=sigconf,anonymous=true,review=true]{acmart}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\setcopyright{none}
+\settopmatter{printacmref=true,printfolios=true}
+\acmConference[GECCO '27]{Genetic and Evolutionary Computation Conference}
+  {July 12--16, 2027}{Krakow, Poland}
+\acmYear{2027}
+\acmDOI{}
+\acmISBN{}
+\raggedbottom
+
+\title{Who Gets the Next LLM Call? Evolving Budgeted Routing for Social Simulation}
+\author{Anonymous Author(s)}
+\keywords{agent-based modeling, social media simulation, evolutionary
+  search, inference budgets, temporal validation}
+
+\begin{document}
+
+\begin{abstract}
+A large language model (LLM) can inform an agent's response to a
+social-media discussion, but each decision uses inference budget. We
+propose evolving a routing policy that decides which agent receives
+an LLM call at each opportunity in an agent-based simulation. Agents
+without a call use a stochastic behavioral policy. Both policies can
+pass, comment on an event post, or reply to a visible comment. Published
+messages update a shared timeline and can influence later decisions.
+We specify a matched-budget evaluation against English-language
+discussion traces from X (Twitter) and Facebook. The primary outcomes
+are the fidelity of visible reactions within prespecified user
+cohorts and the fidelity of aggregate reply structure and timing on
+held-out event days. Uniform allocation, fixed cohort priority, and
+an uncertainty rule test the value of adaptive allocation, while
+budget-matched random and coordinate search test the value of
+evolution. An exploratory X follow-up uses one call per slot window
+to limit end-of-rollout quota forcing. At two calls, the windowed
+router improved cohort and system fidelity on a Doomsday revisit
+relative to the original router. Its gains over the entropy
+baseline fell below the meaningful-gain threshold. A separate
+first-day activity adjustment reduced post-count error across
+four other events. A GLM budget sweep reached its lowest
+combined loss at intermediate budgets, while routing every slot
+to the LLM substantially worsened fidelity. Confirmatory
+evaluation remains open.
+\end{abstract}
+
+\ccsdesc[500]{Computing methodologies~Multi-agent systems}
+\ccsdesc[500]{Computing methodologies~Genetic algorithms}
+\ccsdesc[300]{Computing methodologies~Model verification and validation}
+
+\maketitle
+
+\section{Introduction}
+
+When someone posts a question about an event, the answer can change
+the course of the discussion. It gives later participants new
+information and another place to reply. A social-media simulator
+therefore has to reproduce two things at once. It has to represent how
+different groups respond, and it has to reproduce the reply patterns
+that emerge as those responses become visible. A simulation can match
+the overall number of supportive or critical comments and still
+produce threads that are too deep or replies that arrive too late.
+
+A stochastic agent-based model (ABM) can generate many decisions
+cheaply. A large language model (LLM) can interpret the particulars of
+a conversation, including what a visible reply is responding to, but
+each call uses inference budget. Existing hybrid approaches have
+assigned LLMs by user category or selected user--item pairs for
+engagement prediction \cite{mou2024,li2026trisim}. In a discussion that
+unfolds over time, the same participant may need different kinds of
+reasoning at different moments. For example, using one call when an
+infrequent contributor first asks about an unclear announcement may
+change what several later agents can read. Using that call after the
+question has already been answered may lead to a different trajectory.
+Whether this difference improves fidelity to real discussions is an
+empirical question.
+
+\textbf{Our main question is whether selective LLM use in a hybrid ABM
+improves both cohort-level behavior and system-level interaction
+patterns on unseen real events at the same inference budget.}
+At each decision opportunity, a router decides whether the agent
+uses the LLM or the stochastic policy. Both policies can pass,
+comment, or reply. Both update the same simulated timeline, so the
+placement of a call can alter the context for later decisions. We
+freeze the router before evaluating it on later event discussions
+from X (Twitter) and Facebook. This tests whether the allocation
+rule transfers beyond the events that guided its selection.
+
+The practical use is to test a simulation design before adopting
+it. An analyst can run competing policies from the same starting
+posts, compare their generated discussions with the recorded
+event, and decide whether the change earns a measurable gain
+under the available inference budget (Section~\ref{sec:report}).
+
+The paper makes three contributions.
+
+\begin{enumerate}
+  \item \textbf{Evolutionary routing under a fixed call budget.}
+  We evolve a decision rule that considers the agent's activity
+  cohort and the state of the discussion. We compare it with uniform
+  allocation, fixed cohort priority, and an entropy rule at the same
+  number of LLM calls. We separately compare genetic, random, and
+  coordinate search to test whether evolution helps find better
+  routing rules within the same search budget. We also evaluate
+  a windowed rank controller that reuses the learned score.
+
+  \item \textbf{Temporal validation with and without first-day evidence.}
+  We measure cohort reactions and reply structure and timing against
+  observed day~2 of held-out events. We test the same frozen router
+  using launch facts and pre-event priors, then add a bounded sample
+  of observed day~1 evidence. We ask whether first-day evidence changes
+  the router's advantage over a matched-budget baseline. Both arms
+  could improve equally from more context while the routing advantage
+  stays the same.
+
+  \item \textbf{A budget--fidelity comparison.}
+  We sweep the fraction of decisions assigned to the LLM, using the
+  zero-call ABM and the all-slot LLM condition as references. The
+  sweep measures how both fidelity endpoints change with call
+  budget and records reported inference spend. We identify the
+  nondominated tested budgets and check for a stable knee in the
+  combined loss curve.
+\end{enumerate}
+
+Our main hypothesis requires a meaningful gain on both fidelity
+outcomes at the same budget. A feed-delay experiment tests whether
+any gain is sensitive to the propagation of simulated messages.
+
+\section{Related Work}
+
+\subsection{Social simulation and rule-based ABMs}
+
+Social simulation studies how mechanisms of behavior and interaction
+give rise to group-level outcomes. In an agent-based model (ABM),
+individual agents have states, observe their surroundings, and
+follow local decision rules. Agents and the simulator's environment
+change as actions accumulate \cite{macal2010,grimm2020}. Schelling's
+segregation models and Granovetter's threshold models illustrate
+how local preferences or thresholds can produce collective outcomes
+that are difficult to infer from average preferences alone
+\cite{schelling1971,granovetter1978}. For online discussions, an
+analogous mechanism is sequential exposure. Each comment creates a
+new reply opportunity and can change how subsequent readers
+interpret the event.
+
+An ABM persona can encode activity, interests, or a propensity to
+reply. Translating those traits into realistic behavior requires a
+rule for how each person responds to a specific situation. For
+example, a model can fit average response rates while missing that
+infrequent contributors are more likely to ask clarifying questions
+early in a discussion. Rules can smooth over such differences when
+they share thresholds across groups, summarize exposure too coarsely,
+or omit the meaning of the parent comment. Public trace data commonly
+give an incomplete view of exposure, which also makes multiple
+mechanisms consistent with the same observed volumes. Empirical
+validation and pattern-oriented modeling therefore use complementary
+patterns across levels to constrain candidate models
+\cite{windrum2007,grimm2005}. In a Twitter ABM, Charlton et al.
+calibrated summaries of individual activity and collective
+sentiment against observed traces \cite{charlton2016}. We use group-level reactions and
+reply structure and timing.
+
+\subsection{LLM agents and behavioral fidelity}
+
+Generative Agents demonstrated believable behavior and emergent
+coordination in a small sandbox using language models with memory,
+reflection, and planning \cite{park2023}. $S^3$ brought LLM agents to
+online social networks and used real data in individual- and
+population-level evaluations \cite{gao2023}. OASIS scales this design
+through a platform state store, a recommender, stochastic activation,
+and concurrent inference. Its agent module selects actions after
+activation. The reported million-agent misinformation experiment ran
+on 24 A100 GPUs within a week \cite{yang2024}. That is an illustration
+of the compute scale of one study. Our question concerns the value of
+allocating inference to some activated decisions within a common
+compute allowance.
+
+Language allows agents to respond to context that is hard to encode
+in hand-written rules. Believability and empirical fit still require
+separate evidence. Larooij and T\"ornberg document reliance on
+face validity and loosely grounded outcomes in generative ABMs
+\cite{larooij2026}. Li et al. report homogenization in synthetic
+opinion samples \cite{li2025dasman}. In a replicated LLM-agent study
+of a Reddit-like forum, Toma\v{s}evi\'c et al. operationalize
+validation with multiple observable distributional and network
+patterns \cite{tomasevic2026}. These findings motivate measuring
+errors by cohort and keeping interaction structure visible as an
+independent endpoint.
+
+\subsection{Hybrid ABMs and inference allocation}
+
+A hybrid ABM combines decision mechanisms inside a common simulation.
+HiSim uses LLMs for core users and deductive rules for ordinary users.
+Its comparison with corresponding rule-only models shows gains on
+many aggregate measures across three events, alongside higher
+attitude bias in some settings \cite{mou2024}. That evidence supports
+hybridization for particular outcomes. HiSim's assignment is based
+on user category. AgoraSim supports ratio-controlled populations
+with multiple decision mechanisms and common action interfaces
+\cite{chen2026}. Population mix is a useful comparison when assessing
+whether action-level switching adds value.
+
+TriSim learns a budget-aware selector that chooses which user--item
+pairs receive LLM engagement assessments, then integrates those
+scores with a population-wide ranking \cite{li2026trisim}. This is
+a close allocation precedent. Its measured task is engagement
+ranking for a held-out item. The predictions do not become a
+sequence of interactions that alters subsequent inputs. RouteLLM
+also learns a cost-aware router, with stronger and weaker language
+models competing to answer each request \cite{ong2025}. In our
+setting the alternatives are a stochastic policy and an LLM, and
+the routed action may change the context for later requests. We
+therefore assess a router on complete trajectories and compare it
+with simple routing policies using the same simulator and allowance.
+
+\subsection{Evolutionary calibration and temporal evaluation}
+
+Evolutionary search has been used to calibrate stochastic ABMs.
+Stonedahl et al. show in a GECCO Companion study that the
+choice of fitness changes calibration and held-out fit for an
+online news-consumption ABM \cite{stonedahl2011}. Robles et al. compare metaheuristics on a word-of-mouth simulator
+calibrated to historical awareness and diffusion outputs
+\cite{robles2021}. Here the decision policies are shared, and search
+acts on how scarce LLM decisions are allocated. The comparison with
+random and local search in the same policy class addresses whether
+evolutionary operators add value under a matched search budget.
+We use budget-indexed optimizer traces and common checkpoints,
+following anytime assessment principles for black-box optimization
+\cite{hansen2022}.
+
+Chaturvedi et al.\ test an evolved foraging controller by disabling
+inter-agent sensing and measuring the change in aggregation
+\cite{chaturvedi2026swarming}. Our feed-delay experiment similarly
+changes the information available to the agents while holding the
+evolved parameters fixed. Ye et al.\ compare evolutionary algorithms
+across controlled benchmark instances and show that rankings can
+change with the fitness landscape \cite{ye2026blockbench}. This
+motivates examining router search across events and seeds.
+
+For the data representation, PHEME shows how responding tweets can
+be organized into timestamped conversations with parent edges, and
+how reply structure is informative when classifying stance
+\cite{zubiaga2016}. This supports retaining both chronology and
+parent relationships. It also motivates grouping related posts
+by event when partitioning data. We evolve the router on development
+events and evaluate both behavior and structure on subsequent days
+of held-out events.
+
+\section{Methodology}
+
+\subsection{Event timeline and observations}
+
+Figure~\ref{fig:architecture} shows the online simulation loop.
+An event starts with one or more externally supplied seed posts
+that were public by the simulation cutoff. Each rollout uses one
+platform trace at a time. The simulator stores messages in event
+time with a stable tie breaker and maintains a parent index for
+threaded replies. Snapshots and an append-only action log support
+replay. The shared activation schedule specifies the $N$ decision
+opportunities and their order before rollout, with activity rates
+estimated on development data.
+
+At an opportunity, the simulated feed exposes the seed posts and a
+bounded view of already published messages. The default feed takes
+recent eligible messages in reverse time order and includes recent
+replies directed at the active agent. A seen-message cache can
+prevent duplicate exposure. This observation mechanism is fixed
+across routing arms and gives an explicit platform abstraction.
+A generated message becomes available to later agents only after
+it is committed. Two agents can therefore receive different
+contexts even at the same nominal time. The experiment concerns
+the observable interaction process under this feed assumption.
+
+\begin{figure}[t]
+  \centering
+  \begin{tikzpicture}[
+    box/.style={draw=black!68, rounded corners=2pt, align=center,
+      font=\scriptsize, minimum height=6.5mm, inner xsep=4pt,
+      inner ysep=2pt, text width=24mm},
+    flowarrow/.style={-{Stealth[length=1.8mm]}, thick, draw=black!74},
+    annotation/.style={font=\scriptsize, text=black!78}
+  ]
+    \node[box, fill=blue!7] (feed) {Clock and visible feed};
+    \node[box, fill=blue!7, below=3mm of feed] (route)
+      {Router and call quota};
+    \node[box, fill=orange!9, below left=4mm and -1mm of route] (abm)
+      {Stochastic policy};
+    \node[box, fill=orange!9, below right=4mm and -1mm of route] (llm)
+      {LLM policy};
+    \node[box, fill=blue!7, below=19mm of route] (apply)
+      {Validate and apply};
+    \node[box, fill=blue!7, below=3mm of apply] (store)
+      {Timeline and action log};
+    \node[box, fill=blue!7, below=3mm of store] (report)
+      {Day-2 metrics and report};
+    \node[box, text width=19mm, fill=gray!8, left=3mm of report] (reference)
+      {Observed day~2};
+    \draw[flowarrow] (feed) -- (route);
+    \draw[flowarrow] (route) -| (abm);
+    \draw[flowarrow] (route) -| (llm);
+    \draw[flowarrow] (abm) |- (apply);
+    \draw[flowarrow] (llm) |- (apply);
+    \draw[flowarrow] (apply) -- (store);
+    \draw[flowarrow] (store) -- (report);
+    \draw[flowarrow] (reference) -- (report);
+    \coordinate (feedback) at ([xshift=4mm]llm.east);
+    \draw[flowarrow] (store.east) -- (store.east -| feedback)
+      -- (feed.east -| feedback)
+      -- node[midway, above, annotation] {next slot} (feed.east);
+  \end{tikzpicture}
+  \caption{Budgeted decision loop. The timeline starts with event
+    seeds. The windowed controller reserves one LLM allocation per
+    slot window. Development rollouts guide policy selection, and
+    the selected rules are frozen for testing. After a rollout, the
+    report compares the simulated day~2 with the observed reference.}
+  \Description{In an online loop, the clock and visible feed provide
+    context to a budgeted router. It selects the stochastic or LLM
+    policy, then the proposed action is validated and applied to the
+    timeline and action log. The updated timeline feeds the next slot.
+    A separate scoring step takes the simulated and observed day-2
+    discussions and produces a report.}
+  \label{fig:architecture}
+\end{figure}
+
+\subsection{Policies and shared action interface}
+
+An agent's persistent state includes its activity cohort, recent
+simulation actions, and recently seen messages. Both policies
+produce an action from \textsc{Pass}, \textsc{Comment} on a seed
+post, and \textsc{Reply} to a visible user message. A visible
+action includes a legal parent and English text.
+For the stochastic path, a development-fitted policy samples from
+a distribution over legal actions, then selects a compatible parent
+and uses a development-only template bank to render visible text.
+For the LLM path, the model uses a bounded context to choose the
+action, parent, and text in the same response. Both paths share the
+same validator and state transitions. An invalid LLM output or
+timeout consumes its call and falls back to the rule-based policy.
+A pass is recorded in the action log and adds no public message.
+
+\subsection{Evolving a budgeted router}
+\label{sec:evolved-router}
+
+At slot $t$ for agent $i$, let $g_i$ be its predeclared cohort,
+$x_{it}$ be available context features, and $H_{it}$ be the entropy
+of the stochastic policy's action distribution. The candidate
+score is
+\begin{equation}
+  s_\theta(i,t)=\alpha_{g_i}+\beta^\top x_{it}
+    +\gamma_{g_i}H_{it}.
+  \label{eq:router-score}
+\end{equation}
+Features can include the number of recent visible replies, the
+age of the newest available thread message, and time since the
+agent last acted. A threshold and a pacing correction use the
+remaining call and slot counts. For $0<K_t<N_t$, route to the LLM
+when the score exceeds the base threshold adjusted by
+$\lambda(K/N-K_t/N_t)$ with fixed $\lambda\geq 0$.
+An empty quota uses the stochastic policy. At $K_t=N_t$, reserve
+all remaining slots for the LLM. Because the future slot count is
+fixed and the router uses only the current view, this gives exactly
+$K$ calls without using future messages.
+
+The genome has ten real-valued entries in $[-2,2]$. They comprise
+three cohort offsets, three context weights, three cohort-specific
+entropy weights, and the base threshold. The pacing coefficient is fixed
+at $\lambda=2$. The steady-state GA retains the four best genomes
+seen so far. It selects each parent by tournament of size three and
+forms a child by independently interpolating each coordinate.
+Gaussian mutation ($\sigma=0.5$) perturbs one randomly selected
+coordinate and independently perturbs each other coordinate with
+probability $0.15$. Offspring are clipped to the search bounds.
+For calibration rollouts, candidate fitness is
+\begin{equation}
+  F(\theta)=\tfrac{1}{2}\,\overline{L}_{\mathrm{group}}(\theta)
+            +\tfrac{1}{2}\,\overline{L}_{\mathrm{system}}(\theta),
+  \label{eq:fitness}
+\end{equation}
+where each loss is bounded in $[0,1]$ and the bars denote averages
+over seeds and events, balancing by platform. Search uses shared
+activation schedules and matched seed panels. Re-evaluate finalists
+on separate selection events or seeds, then freeze the rule. Match
+candidate evaluations, per-candidate rollout budgets, and selection
+rules for genetic, random, and local search. Record both cost to
+discover a policy and cost to deploy it.
+
+\subsection{Windowed rank routing}
+\label{sec:windowed-router}
+
+The global quota can force calls at the end of a rollout when
+eligible scores stay below the threshold. The follow-up controller
+reserves one call in each of $K$ consecutive windows of the $N$
+scored slots. For $K=2$, this gives one call to each half of the
+slot sequence. For $K=4$, each quarter gets one call. The windows
+contain approximately equal numbers of slots. Their elapsed time
+can vary with the activation schedule.
+
+For zero-based window $w$, the slot boundaries are
+$b_w=\lfloor wN/K\rfloor$ and $b_{w+1}=\lfloor(w+1)N/K\rfloor$.
+With window length $m=b_{w+1}-b_w$ and within-window position $j$,
+the router observes the first $q=\lfloor m/4\rfloor$ scores before
+considering a call. It reuses the frozen score in
+Eq.~\eqref{eq:router-score}. For $j\geq q$, the empirical
+mid-rank of the current score $s_j$ among the earlier scores in
+that window is
+\begin{equation}
+  r_j=\frac{1}{j}\sum_{\ell<j}
+  \left(\mathbf{1}\{s_\ell<s_j\}
+  +\tfrac{1}{2}\mathbf{1}\{s_\ell=s_j\}\right).
+  \label{eq:window-rank}
+\end{equation}
+An empty comparison set has rank $0.5$. Before deadline
+$d=\lfloor3(m-1)/4\rfloor$, allocate the call at the first eligible
+slot for which
+\begin{equation}
+  r_j \geq 0.8 - 0.6\,\frac{j-q}{d-q}, \qquad q\leq j<d.
+  \label{eq:window-threshold}
+\end{equation}
+The threshold relaxes toward $0.2$ as the deadline approaches.
+If the window still has its call at $j=d$, allocate it there.
+All other slots use the stochastic policy. This rule uses past
+and current scores and spends exactly $K$ calls. The follow-up
+reports score-triggered, window-deadline, and global quota-forced
+allocations so that the comparison with entropy shows how the
+controller actually used its budget.
+
+\subsection{Using the report to compare policies}
+\label{sec:report}
+
+Consider an analyst who wants to reproduce how an event discussion
+unfolded and can afford two LLM calls per run. The analyst can
+test spending both calls early or reserving one for each half
+of the simulation. Each policy generates a timestamped discussion
+with explicit reply links. The first call can change the feed and
+the reply targets available by the time of the second. The report
+shows which policy better reproduces the observed day-2 reactions,
+thread structure, reply timing, and message counts.
+
+A zero-shot summary works from a fixed transcript. In DEEDY,
+an analyst can generate and replay alternative discussions
+under controlled settings. The observed discussion supplies
+a common reference for comparing those alternatives and
+deciding whether to adopt a new policy at the same call budget.
+
+For event $e$ and shared rollout seed $z$, the report compares a
+router $\pi$ with a baseline $b$ under the same call budget $K$.
+For each endpoint $\ell\in\{\mathrm{group},\mathrm{system}\}$,
+the paired gain is
+\begin{equation}
+  \Delta_\ell(e,z;K)
+  = L_\ell(b;e,z,K) - L_\ell(\pi;e,z,K).
+  \label{eq:report-gain}
+\end{equation}
+A positive gain means the router lowered the measured loss.
+The report retains both losses as well as reply-subtree distance,
+hourly reply-timing distance, and comment and reply count errors.
+The linked decision ledger records call slots, routing scores,
+remaining quota, fallbacks, and generated reply parents. A
+reader can replay the simulated discussion and distinguish
+score-triggered calls from calls allocated under the quota or
+window deadline. On the Doomsday revisit, entropy spent both
+calls in the first hour of each rollout. The windowed rank
+policy, with one call per half, lowered system loss from
+$0.0951$ to $0.0860$ at the same two-call budget. The gain
+of $0.0091$ fell below the $0.02$
+meaningful-gain threshold. The report therefore supports further
+testing of the windowed policy while leaving the default routing
+choice open (Section~\ref{sec:x-followup}). The measured gain
+applies to the simulated discussion and the observed patterns
+used to score it.
+
+\section{Experiments}
+
+\subsection{Data, platforms, and holdout}
+
+The planned benchmark uses public English-language event discussions
+from X and Facebook through authorized sources. A normalized message
+has a platform, event ID, seed ID, message ID, pseudonymous author
+key, event time, parent ID, text, and language flag. The X adapter
+uses the conversation identifier for the seed and the reply
+relationship for the immediate parent \cite{xdocs}. The Facebook
+adapter distinguishes post comments from comment replies
+\cite{metadocs}. Unknown parents and missing author keys are recorded
+and audited separately. The analysis uses observed, resolvable
+threads under a documented collection protocol. Platform identity
+is retained throughout. Cross-posts and source posts about the same
+event are assigned to the same split across both platforms.
+
+Define cohorts from a fixed lookback ending before the event.
+For example, an observed contributor can have low, high, or no
+recorded prior activity under the observation protocol. The
+simulated roster and potential newcomer slots are sampled from
+development-fitted priors. The held-out list of contributors is
+used only for scoring. Use a development pilot to set minimum
+support for resolved trees, replies, and distinct authors by
+cohort. Set the holdout size using variability across independent
+events. Record exclusions and lock eligibility before evaluating
+held-out policies.
+
+\subsection{Primary fidelity test on unseen events}
+\label{sec:holdout}
+
+Use earlier events for calibration, separate development events for
+policy selection, and later events for confirmatory testing. Day~1
+is the first 24 hours after the event anchor, and day~2 is the next
+24 hours. Score day~2 against the observed trace. Freeze the router,
+the operating budget, and the evaluation rules before scoring
+held-out events. A matched simulated day~1 warm-up uses only the ABM.
+Launch facts and pre-event priors are available in the zero-shot
+condition. Observed day~2 messages, contributors, and reply edges
+are used only for evaluation. This tests transfer of the fitted
+router across events. A prospective holdout would also reduce the
+risk that discussion text occurred in LLM pretraining.
+
+\subsection{Matched-budget routing comparisons}
+
+\begin{table}[t]
+  \caption{Comparisons at the same budget of $K$ LLM decision calls.}
+  \label{tab:comparisons}
+  \small
+  \begin{tabular}{@{}p{.28\columnwidth}p{.64\columnwidth}@{}}
+    \toprule
+    Comparator & Allocation or optimization rule \\
+    \midrule
+    Uniform & Select $K$ of the shared slots uniformly without replacement. \\
+    Fixed cohort & Prioritize cohorts using pre-event activity and the
+      same budget controller. \\
+    Uncertainty & Threshold stochastic-policy entropy with
+      the same budget controller. \\
+    Random search & Sample new genomes with a matched evaluation budget. \\
+    Local search & Tune the same genome by coordinate perturbations
+      under the same search budget. \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Table~\ref{tab:comparisons} separates the gain from allocating calls
+differently from the gain due to evolutionary search.
+Group-only and context-only refits test which inputs support the
+routing effect. A feedback sensitivity experiment delays the
+visibility of published user messages while preserving the seed
+posts and the warm-up. Keep both policies and their call quotas
+fixed. Measure the paired loss reduction relative to uniform under
+the delayed feed and subtract the same reduction under the normal
+feed. Also measure the number of slots with
+visible reply targets, the allocation of calls by cohort and hour,
+and the share of calls forced by $K_t=N_t$. These diagnostics
+distinguish changes in opportunity, allocation, and response volume.
+The intervention concerns information flow within the simulated feed.
+
+All routed arms share $K$, the activation schedules, the LLM
+snapshot, the request format, token limits, and configured provider
+price ceilings. Record achieved calls, billed tokens, inference
+spend, failures, and wall-clock time. The zero-call ABM estimates
+what the simulation achieves without access to the LLM.
+
+\subsection{Does evolutionary search improve policy discovery?}
+\label{sec:search-evaluation}
+
+The comparison with uniform routing tests where to put the calls.
+The optimizer experiment holds the routing representation, objective,
+and evaluation budget fixed, and tests how to discover the rule.
+
+For each search seed, all three optimizers start from the same four
+uniformly sampled genomes and use the same rollout seed panel.
+Random search continues sampling uniformly. Coordinate search tries
+one direction per evaluation and tries the other if the first fails
+to improve fitness. It halves the step after a sweep, with a
+minimum of $0.125$. Repeat the comparison across independent search
+seeds.
+Count a scored candidate as one objective evaluation and log all
+rollouts, inference tokens, and elapsed time. Compare the best
+observed development fitness at fixed fractions of the search
+budget and re-evaluate the corresponding incumbents on a common
+selection panel outside the inner search. Charge the selection
+rollouts to each optimizer's budget. Report the median and spread
+over optimizer seeds, along with calls and actual inference spend.
+When a target score can be set on pilot data in advance, report the
+fraction reaching it and the cost to reach it. Confirmatory events
+remain outside all search curves and target setting. For each
+optimizer, freeze the best checkpoint on the selection panel
+across the same number of search seeds. The final comparison
+evaluates these policies under the same rollout budget. Before
+fixing the search budget, repeat selected candidate evaluations
+to estimate fitness variation from rollouts and model responses,
+and measure how often distinct genomes allocate calls to the
+same slots on the calibration panel.
+
+\subsection{Does first-day evidence change the routing gain?}
+
+In the one-day condition, the LLM receives a bounded summary and
+examples from observed day~1, extracted by the same procedure for
+every arm. The zero-shot and one-day conditions use the same
+simulated warm-up, the same frozen policies, and the same call and
+token limits. Observed day~1 messages remain in the prompt context
+only and are not inserted into the simulated timeline. Both conditions
+score the same observed day~2. For each endpoint, define the routing
+gain as baseline loss minus evolved-router loss. Subtract the
+zero-shot gain from the one-day gain within the same event and
+seed. This measures whether evidence changes the value of
+targeted allocation beyond any common improvement in both arms.
+
+\subsection{Inference budget and diminishing returns}
+\label{sec:budget-method}
+
+Sweep $K/N$ on development events. Compare the frozen evolved router
+and the simple allocation rules at each budget, and anchor the curve
+with the zero-call ABM and a full-budget condition where $K=N$.
+In the full-budget condition, every scored slot invokes the LLM.
+The day-1 warm-up remains stochastic and an invalid response still
+uses its allocation and falls back to the ABM. Report both
+endpoints against allocated calls, with provider-reported spend
+and counts of calls with missing usage.
+
+For a fixed router family, the exploratory Pareto frontier
+minimizes the vector $(K,\overline L_{\mathrm{group}},
+\overline L_{\mathrm{system}})$ over the tested budgets.
+A budget is dominated if another setting is at least as good on
+all three quantities and strictly better on at least one. The
+frontier describes the observed operating choices and preserves
+the two fidelity endpoints. Report volume errors alongside it.
+
+A knee is a different question about where gains taper off on one
+curve. For the combined loss in Eq.~\eqref{eq:fitness}, we use a
+discrete Kneedle-style check \cite{satopaa2011kneedle} on a
+nonincreasing raw loss curve. It compares normalized gain
+with normalized budget and looks for a peak in their difference
+that subsequently falls by more than one mean normalized grid
+step ($S=1$). A nonmonotone or flat curve yields no knee. To
+report a stable pilot knee, require the pooled, individual seed,
+and leave-one-event-out curves to identify the same budget.
+Select the confirmatory budget on development data.
+
+\subsection{Endpoints and inference}
+
+\paragraph{Visible cohort behavior.}
+Within each prespecified activity cohort, label visible messages
+by action type and reaction to the event or its parent message
+using a frozen English codebook. Candidate labels include support,
+opposition, question, and other. Use the same coding procedure for
+both sources and report a blinded human audit and agreement.
+The pilot classifier uses English lexical rules. Validate it against
+blind human labels with parent context and report agreement by
+message source before using it for the primary analysis.
+Compute each cohort's author-weighted joint distribution of action
+and label, giving each contributing author the same weight.
+The cohort loss is the mean base-2 Jensen--Shannon divergence
+across eligible cohorts, with a prespecified penalty for an empty
+simulated cohort when the reference has captured contributions.
+Report cohort support and low-frequency label errors as well.
+Missing exposure data limit this metric to visible behavior.
+
+\paragraph{Interaction patterns and timeline.}
+The system loss is the equal-weight average of two distributional
+distances. The first uses base-2 Jensen--Shannon divergence on the joint
+distribution of reply subtree size and depth, using common
+development-defined bins. Day-2 subtrees are rooted at top-level
+user comments from the scored window and include singletons.
+The second uses one-dimensional Wasserstein distance between
+hourly reply-time distributions, divided by 23 hours to scale it
+to $[0,1]$. This preserves temporal order and penalizes larger
+shifts more. Use a maximal penalty when a required simulated
+distribution is empty and the observed distribution has support.
+Report both components, absolute comment and reply counts, and
+errors in log-transformed counts. Count error guards against
+matching normalized patterns by producing too few messages.
+Also report unmatched parents and observation coverage. Replies to older trees can appear in the reply-timing
+metric while their subtrees are excluded from the day-2 structural
+metric. No recorded test-day reply edge is used to generate a
+trajectory.
+
+\paragraph{Statistical comparison.}
+Pair methods on events and shared stochastic schedules. Report
+platform-stratified effects, paired gains from Eq.~\eqref{eq:report-gain}
+with event-cluster uncertainty, and per-event results. The two
+endpoints are co-primary. A joint claim requires a prespecified
+meaningful gain on both endpoints against the strongest simple comparator selected
+on development data, with checks on each macro component and
+visible volume. Report all prespecified comparator effects.
+Evidence that evolution itself helps requires gains over
+matched search in efficiency or held-out quality. Distinguish
+these outcomes when interpreting the results.
+Report seeds, configuration, search traces, and a reproducible artifact
+with synthetic fixtures and approved aggregate results where
+raw records cannot be shared.
+
+\section{Exploratory X Follow-up}
+\label{sec:x-followup}
+
+\subsection{Executed protocol}
+
+\paragraph{Data and temporal split.}
+The pilot used a local X export of 43,730 rows across 20
+discussion topics. For each selected event, form day~1 and day~2
+as consecutive 24-hour windows from the designated seed post.
+Include observed seed posts from the seven days ending at that
+anchor and score visible English messages with resolvable parent
+chains. Derive activity cohorts from the preceding 30 days of
+recorded activity (zero, one or two, and three or more posts).
+Require at least four resolved top-level comments and four
+nested replies on day~2 and at least three contributing authors
+per scored cohort. Only the cohort with no recorded prior
+activity qualified on the test topics. The pilot used the frozen
+lexical reaction codebook for scoring.
+
+KPop Demon Hunters supplied ABM activity profiles, text templates,
+and calibration rollouts. The Labubu movie discussion supplied the
+separate policy-selection rollouts. The fresh tests used four
+later discussions from the export covering a UnitedHealthcare
+follow-up, Pope Leo XIV, Jensen Huang, and the Astra launch. Avengers:
+Doomsday was a separate revisit because the original Doomsday
+result motivated the controller change. The Doomsday anchor was
+the latest supplied seed post on December~19, 2026 at 17{:}11 UTC.
+Its four launch seeds and 25 day-2 comments and 14 day-2 nested
+replies were retained under the same parent and language rules.
+
+\paragraph{Live comparisons.}
+Each simulation day used 48 ordered decision slots. The matched
+arms shared an ABM-only day-1 warm-up, the rollout schedules, the
+zero-shot day-2 condition, and a local Qwen3-VL-2B-Instruct
+checkpoint with greedy decoding. Development used seeds 17 and
+29, and test used seeds 17, 29, and 53. The main panel compared
+the original frozen genetic router and windowed rank with
+entropy, uniform, fixed cohort, and scheduled first-two,
+last-two, and evenly spread controls. The zero-call ABM was the
+reference for simulation without inference. At four calls the
+sensitivity panel compared windowed rank, entropy, and uniform
+under the same four-call budget.
+
+The original genetic, random, and coordinate searches had all
+frozen the same shared initial candidate. Windowed rank reused
+its score weights throughout this follow-up. A separate
+development grid crossed first-window indices $\{0,12,18\}$ with
+second-window indices $\{24,36,42\}$, using zero-based slots.
+Select one schedule by Eq.~\eqref{eq:fitness} and one by
+$F + 0.10V$, where $V$ is mean absolute log-count error across
+comments and replies. The frozen choices were $(0,24)$ and
+$(12,36)$, respectively. Entropy had the lowest selection loss
+among the three original simple adaptive or randomized
+baselines. Test comparisons used paired schedules and gave
+equal weight to each fresh event. The joint-gain margin was
+$0.02$ on each endpoint, with component and volume checks as
+specified above.
+
+\paragraph{Activation sensitivity.}
+A separate zero-call experiment used 12 rollout seeds per
+event. It compared 48 slots with a single slot count tuned for
+development log-volume error (36 slots), and with a count
+conditioned on observed day-1 volume. The latter multiplied
+the day-1 count by the development day-2 to day-1 message
+ratio and divided by the ABM's development publication rate.
+It rounded the result and clipped it to $[24,192]$ slots for
+both simulated days. The volume signal came from day~1 only.
+
+\subsection{Results and limitations}
+
+\begin{table}[t]
+  \caption{Two-call follow-up losses on four fresh X events and the
+    Doomsday revisit. Lower is better. The ABM uses zero calls.}
+  \label{tab:x-followup}
+  \small
+  \centering
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    & \multicolumn{2}{c}{Fresh X events} & \multicolumn{2}{c}{Doomsday revisit} \\
+    \cmidrule(lr){2-3}\cmidrule(l){4-5}
+    Policy & Cohort & System & Cohort & System \\
+    \midrule
+    Zero-call ABM & 0.0904 & 0.1582 & 0.0830 & 0.0978 \\
+    Original genetic & 0.0949 & 0.1496 & 0.0868 & 0.1159 \\
+    Entropy & 0.0968 & 0.1582 & 0.0747 & 0.0951 \\
+    Uniform & 0.0943 & 0.1529 & 0.0735 & 0.1060 \\
+    Fixed cohort & 0.0907 & 0.1493 & 0.0841 & 0.0895 \\
+    Windowed rank & 0.0915 & 0.1536 & 0.0731 & 0.0860 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+On the Doomsday revisit, the original router spent five of six
+calls under the global quota rule. Windowed rank triggered all
+six calls by score before their window deadlines. At the same
+two-call budget, the cohort and system losses improved from
+$0.0868$ to $0.0731$ and from $0.1159$ to $0.0860$
+(Table~\ref{tab:x-followup}). Gains relative to entropy were
+$0.0016$ and $0.0091$. Across the four fresh events, the
+two-call windowed router removed all 16 global quota-forced
+allocations seen in the original router. Its mean gains over
+entropy were $0.0053$ and $0.0047$. Fixed cohort attained the
+lowest mean combined loss on the fresh events at two calls.
+
+At four calls, windowed rank had lower losses than entropy on
+both endpoints in each fresh event. The mean gains were
+$0.0038$ and $0.0121$, with a two-sided paired sign-flip
+$p=0.125$ for each endpoint across four events. The pilot
+estimates fell below the joint-gain margin. In the zero-call
+experiment, day-1-scaled activation reduced mean log-volume
+error on the fresh events from $0.7859$ to $0.4214$. It
+increased volume error on Doomsday, and mean system loss on the
+fresh events stayed close to the 48-slot reference.
+
+The live follow-up replayed 264 rollouts and verified all 584
+allocated calls, including 54 fallbacks to the ABM. The
+activation experiment replayed 372 zero-call rollouts. The
+fresh events and Doomsday revisit support descriptive
+comparisons. The revisit does not provide an independent test
+of the design change. The follow-up used one platform, one
+checkpoint, and the unaudited lexical reaction codebook, so a
+larger event panel and a blinded coding audit are needed for
+the primary fidelity claim.
+
+\section{GLM Budget--Fidelity Pilot}
+\label{sec:glm-budget}
+
+We applied the budget analysis of Section~\ref{sec:budget-method}
+to GLM~5.3~Flash on OpenRouter's Z.AI FP8 endpoint. Each rollout
+used 48 day-1 ABM warm-up slots and 48 scored day-2 slots.
+We swept $K\in\{0,2,4,8,12,24,36,48\}$ with the frozen windowed
+rank rule and identical activation schedules across budgets.
+This covers zero inference through a call at every scored slot.
+The two rollout seeds were 17 and 29. We averaged the four X
+comparison topics of Section~\ref{sec:x-followup} by event and
+reported the Doomsday revisit separately. This is a within-panel
+budget sensitivity experiment for one routing family and one
+checkpoint. The model used minimal reasoning and a 384-token
+completion limit.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/glm_budget_fidelity.pdf}
+  \caption{GLM~5.3~Flash budget sweep. Panels (a) and (b) show
+    mean losses for the four comparison topics and the Doomsday
+    revisit. Panel (c) marks budgets by whether they are
+    dominated on calls, cohort loss, and system loss. Panel (d)
+    shows mean absolute log-count error across comments and
+    nested replies. The share refers to day-2 call allocations.}
+  \Description{Four plots show a low-budget region with the
+    lowest combined loss and sharply worse combined scores at
+    higher budgets. A row for each panel identifies tested
+    Pareto-efficient call counts. The volume plot shows a large
+    increase for Doomsday at the full budget.}
+  \label{fig:glm-budget}
+\end{figure*}
+
+Across the four comparison topics, 12 calls (25\%) gave the
+lowest mean combined loss, $0.1142$, compared with $0.1195$ for
+the zero-call ABM and $0.2475$ at 48 calls
+(Figure~\ref{fig:glm-budget}). Gains against the ABM at 12 calls
+were $0.0023$ for cohort and $0.0085$ for system. Their
+descriptive event-bootstrap intervals were $[-0.0067,0.0106]$
+and $[-0.0039,0.0218]$. Four calls gave the lowest system loss,
+$0.1473$. The empirical Pareto set was $\{0,4,8,12\}$.
+On the Doomsday revisit, four calls gave the lowest combined
+loss, $0.0777$, versus $0.0902$ at zero calls and $0.2691$ at
+48 calls. The Pareto set was $\{0,4\}$. The raw combined-loss
+curves were nonmonotone on both panels and the Kneedle-style
+rule identified no stable knee.
+
+At full budget, GLM issued 335 replies and 47 comments across
+382 accepted actions. The two full-budget Doomsday runs had
+zero fallbacks and averaged 1.5 top-level comments and 46.5
+nested replies against 25 and 14 in the reference. The log-count
+error exposes this shift even when normalized reply timing and
+structure yield a similar system loss. At 24 and 36 calls the
+windows contained at most two slots, and deadlines placed every
+call. At 48 calls the allocation is fixed to all slots. These
+conditions test the windowed policy at increasing budgets.
+
+All 80 rollouts replayed and verified 1,340 allocations,
+including 275 ABM fallbacks. OpenRouter reported \$0.09989
+for 1,075 calls, with usage missing for 265. The pilot therefore
+uses allocated calls as its resource axis. The results support
+comparing intermediate and full budgets on both endpoints
+and auditing the action mix before choosing a deployment budget.
+
+\section{All-Topic Launch-Window Budget Sweep}
+\label{sec:all-topics}
+
+We extended the GLM budget sweep to all 20 topics in the X export.
+Five topics had no seed window that satisfied the day-2 support
+rule. We therefore used a common launch-window rule for the
+dataset-wide comparison. For each topic, select the earliest
+visible seed whose first 24 hours contain at least four resolved
+top-level comments, four nested replies, and three authors in a
+scorable cohort. This rule admitted every topic. The simulator
+starts with the seed posts, routes calls during this first day,
+and scores only this 24-hour window. Doomsday has the same weight
+as every other topic.
+
+We fit the stochastic policy on the other 19 topics for each
+target topic. This leave-one-topic-out procedure is retrospective
+and admits calibration events from later dates. We used the
+windowed controller with a fixed ABM entropy score so its weights
+did not depend on the earlier experiments. The sweep covered the
+same eight budgets, from zero to 48 calls, with 48 scored slots
+and paired seeds 17 and 29 throughout. Nineteen reference windows
+contain more than 48 visible messages. The distributional losses
+therefore measure fidelity under a fixed capacity, with count
+errors reported as a separate check.
+
+\section{Scope and Status}
+
+The protocol targets public, visible event conversations under a
+common timeline abstraction and platform-specific observation limits.
+A synthetic smoke test followed the workflow from search and policy
+selection through holdout scoring and replay. It exercised 62 live
+decision calls with the planned quotas and zero fallbacks. The live
+test used a single fictional holdout event, one search seed, and one
+candidate beyond the shared initialization per optimizer. These
+checks establish software behavior. The X follow-up in
+Section~\ref{sec:x-followup} identifies allocation and volume
+effects under a small pilot protocol. Confirmatory evaluation
+requires audited traces, validated reaction labels, and multiple
+independent events and search seeds.
+
+\paragraph{Research software.}
+OpenAI ChatGPT assisted the implementation of the simulator,
+optimizer comparisons, trace replay, and evaluation harness, and
+helped verify the synthetic smoke test. The study configuration and
+inference ledger identify the decision model and deployment settings.
+Each local pilot writes a machine-readable report and a replayable
+SQLite decision ledger. The accompanying architecture guide maps
+these outputs to the input audit, frozen policy configuration,
+and human-readable results. The planned artifact includes commands
+for a synthetic run, a fixed trace for credential-free replay, and
+approved data or aggregates for regenerating the main figures
+\cite{daros2026reproducibility}.
+
+\begin{acks}
+OpenAI ChatGPT assisted with literature discovery, the working
+outline and draft text, editing, and figure-code preparation.
+The authors are responsible for the final writing and for
+verifying the sources, methods, and manuscript.
+\end{acks}
+
+\begin{thebibliography}{27}
+
+\bibitem[Charlton et~al.(2016)]{charlton2016}
+Nathaniel Charlton, Colin Singleton, and Danica Vukadinovi\'c Greetham. 2016.
+\newblock In the mood: The dynamics of collective sentiments on Twitter.
+\newblock \emph{Royal Society Open Science} 3, Article 160162.
+\newblock \url{https://doi.org/10.1098/rsos.160162}.
+
+\bibitem[Chaturvedi et~al.(2026)]{chaturvedi2026swarming}
+Siddharth Chaturvedi, Ahmed El-Gazzar, and Marcel van Gerven. 2026.
+\newblock Emergence of Internal State-Modulated Swarming in Multi-Agent
+Patch Foraging System.
+\newblock In \emph{Proceedings of the Genetic and Evolutionary
+Computation Conference (GECCO '26)}. ACM, 87--95.
+\newblock \url{https://doi.org/10.1145/3795095.3805114}.
+
+\bibitem[Chen(2026)]{chen2026}
+Chung-Chi Chen. 2026.
+\newblock AgoraSim: A Hybrid Agent-Based Modeling Framework.
+\newblock arXiv:2607.05999.
+\newblock \url{https://arxiv.org/abs/2607.05999}.
+
+\bibitem[Da Ros et~al.(2026)]{daros2026reproducibility}
+Francesca Da Ros, Tarik Za\v{c}iragi\'{c}, Aske Plaat, Thomas B\"ack,
+and Niki van Stein. 2026.
+\newblock Assessing Reproducibility in Evolutionary Computation:
+A Case Study using Human- and LLM-based Assessment.
+\newblock In \emph{Proceedings of the Genetic and Evolutionary
+Computation Conference (GECCO '26)}. ACM, 13--22.
+\newblock \url{https://doi.org/10.1145/3795095.3805069}.
+
+\bibitem[Gao et~al.(2023)]{gao2023}
+Chen Gao, Xiaochong Lan, Zhihong Lu, Jinzhu Mao, Jinghua Piao,
+Huandong Wang, Depeng Jin, and Yong Li. 2023.
+\newblock $S^3$: Social-network Simulation System with Large
+Language Model-Empowered Agents.
+\newblock arXiv:2307.14984.
+\newblock \url{https://arxiv.org/abs/2307.14984}.
+
+\bibitem[Granovetter(1978)]{granovetter1978}
+Mark Granovetter. 1978.
+\newblock Threshold Models of Collective Behavior.
+\newblock \emph{American Journal of Sociology} 83, 6, 1420--1443.
+\newblock \url{https://doi.org/10.1086/226707}.
+
+\bibitem[Grimm et~al.(2005)]{grimm2005}
+Volker Grimm, Eloy Revilla, Uta Berger, Florian Jeltsch, Wolf M. Mooij,
+Steven F. Railsback, Hans-Hermann Thulke, Jacob Weiner, Thorsten Wiegand,
+and Donald L. DeAngelis. 2005.
+\newblock Pattern-oriented modeling of agent-based complex systems:
+Lessons from ecology.
+\newblock \emph{Science} 310, 5750, 987--991.
+\newblock \url{https://doi.org/10.1126/science.1116681}.
+
+\bibitem[Grimm et~al.(2020)]{grimm2020}
+Volker Grimm, Steven F. Railsback, Christian E. Vincenot, Uta Berger,
+Cara Gallagher, Donald L. DeAngelis, Bruce Edmonds, Jiaqi Ge, Jarl
+Giske, J\"urgen Groeneveld, Alice S. A. Johnston, Alexander Milles,
+Jacob Nabe-Nielsen, J. Gareth Polhill, Viktoriia Radchuk,
+Marie-Sophie Rohw\"ader, Richard A. Stillman, Jan C. Thiele, and
+Daniel Ayll\'on. 2020.
+\newblock The ODD Protocol for Describing Agent-Based and Other
+Simulation Models: A Second Update to Improve Clarity, Replication,
+and Structural Realism.
+\newblock \emph{Journal of Artificial Societies and Social Simulation}
+23, 2, Article 7.
+\newblock \url{https://doi.org/10.18564/jasss.4259}.
+
+\bibitem[Hansen et~al.(2022)]{hansen2022}
+Nikolaus Hansen, Anne Auger, Dimo Brockhoff, and Tea Tu\v{s}ar. 2022.
+\newblock Anytime Performance Assessment in Blackbox Optimization Benchmarking.
+\newblock \emph{IEEE Transactions on Evolutionary Computation} 26, 6, 1293--1305.
+\newblock \url{https://doi.org/10.1109/TEVC.2022.3210897}.
+
+\bibitem[Larooij and T\"ornberg(2026)]{larooij2026}
+Maik Larooij and Petter T\"ornberg. 2026.
+\newblock Validation is the central challenge for generative social
+simulation: A critical review of LLMs in agent-based modeling.
+\newblock \emph{Artificial Intelligence Review} 59, Article 15.
+\newblock \url{https://doi.org/10.1007/s10462-025-11412-6}.
+
+\bibitem[Li et~al.(2025)]{li2025dasman}
+Dai Li, Linzhuo Li, and Huilian Sophie Qiu. 2025.
+\newblock ChatGPT is not A Man but Das Man: Representativeness and
+Structural Consistency of Silicon Samples Generated by Large Language
+Models.
+\newblock arXiv:2507.02919.
+\newblock \url{https://arxiv.org/abs/2507.02919}.
+
+\bibitem[Li et~al.(2026)]{li2026trisim}
+Xinyi Li, Zhiqiang Guo, Qinglang Guo, Hao Jin, Weizhi Ma, and Min Zhang. 2026.
+\newblock Integrating LLM and Diffusion-Based Agents for Social Simulation.
+\newblock arXiv:2510.16366v3.
+\newblock \url{https://arxiv.org/abs/2510.16366}.
+
+\bibitem[Macal and North(2010)]{macal2010}
+Charles M. Macal and Michael J. North. 2010.
+\newblock Tutorial on agent-based modelling and simulation.
+\newblock \emph{Journal of Simulation} 4, 3, 151--162.
+\newblock \url{https://doi.org/10.1057/jos.2010.3}.
+
+\bibitem[Meta(2026)]{metadocs}
+Meta. 2026.
+\newblock Guide to Facebook comments data.
+\newblock Meta Content Library API documentation.
+\newblock \url{https://developers.facebook.com/documentation/meta-content-library/content-library-api/guides/fb-comments}.
+
+\bibitem[Mou et~al.(2024)]{mou2024}
+Xinyi Mou, Zhongyu Wei, and Xuanjing Huang. 2024.
+\newblock Unveiling the Truth and Facilitating Change: Towards
+Agent-based Large-scale Social Movement Simulation.
+\newblock In \emph{Findings of the Association for Computational
+Linguistics: ACL 2024}.
+\newblock \url{https://aclanthology.org/2024.findings-acl.285/}.
+
+\bibitem[Ong et~al.(2025)]{ong2025}
+Isaac Ong, Amjad Almahairi, Vincent Wu, Wei-Lin Chiang, Tianhao
+Wu, Joseph E. Gonzalez, M. Kadous, and Ion Stoica. 2025.
+\newblock RouteLLM: Learning to Route LLMs from Preference Data.
+\newblock In \emph{International Conference on Learning
+Representations}.
+\newblock \url{https://arxiv.org/abs/2406.18665}.
+
+\bibitem[Park et~al.(2023)]{park2023}
+Joon Sung Park, Joseph C. O'Brien, Carrie J. Cai, Meredith Ringel Morris,
+Percy Liang, and Michael S. Bernstein. 2023.
+\newblock Generative Agents: Interactive Simulacra of Human Behavior.
+\newblock In \emph{Proceedings of the 36th Annual ACM Symposium on
+User Interface Software and Technology}.
+\newblock \url{https://doi.org/10.1145/3586183.3606763}.
+
+\bibitem[Robles et~al.(2021)]{robles2021}
+Juan Francisco Robles, Enrique Bermejo, Manuel Chica, and \'{O}scar
+Cord\'{o}n. 2021.
+\newblock Multimodal Evolutionary Algorithms for Easing the Complexity
+of Agent-Based Model Calibration.
+\newblock \emph{Journal of Artificial Societies and Social Simulation}
+24, 3, Article 4.
+\newblock \url{https://doi.org/10.18564/jasss.4606}.
+
+\bibitem[Satop\"a\"a et~al.(2011)]{satopaa2011kneedle}
+Ville Satop\"a\"a, Jeannie Albrecht, David Irwin, and Barath Raghavan.
+2011.
+\newblock Finding a \textquotedblleft Kneedle\textquotedblright\ in a Haystack:
+Detecting Knee Points in System Behavior.
+\newblock In \emph{Proceedings of the 31st International Conference on
+Distributed Computing Systems Workshops}. IEEE, 166--171.
+\newblock \url{https://doi.org/10.1109/ICDCSW.2011.20}.
+
+\bibitem[Schelling(1971)]{schelling1971}
+Thomas C. Schelling. 1971.
+\newblock Dynamic Models of Segregation.
+\newblock \emph{Journal of Mathematical Sociology} 1, 2, 143--186.
+\newblock \url{https://doi.org/10.1080/0022250X.1971.9989794}.
+
+\bibitem[Stonedahl et~al.(2011)]{stonedahl2011}
+Forrest Stonedahl, David Anderson, and William Rand. 2011.
+\newblock When Does Simulated Data Match Real Data?
+\newblock In \emph{Proceedings of the Genetic and Evolutionary Computation
+Conference Companion}. 231--232.
+\newblock \url{https://doi.org/10.1145/2001858.2001988}.
+
+\bibitem[Toma\v{s}evi\'c et~al.(2026)]{tomasevic2026}
+Aleksandar Toma\v{s}evi\'c, Darja Cvetkovi\'c, Sara Major, Slobodan
+Maleti\'c, Miroslav An{\dj}elkovi\'c, Ana Vrani\'c, Boris Stupovski,
+Du\v{s}an Vudragovi\'c, Aleksandar Bogojevi\'c, and Marija Mitrovi\'c
+Dankulov. 2026.
+\newblock Towards operational validation of LLM-agent social
+simulations: A replicated study of a Reddit-like technology forum.
+\newblock \emph{EPJ Data Science} 15, Article 72.
+\newblock \url{https://doi.org/10.1140/epjds/s13688-026-00674-x}.
+
+\bibitem[Windrum et~al.(2007)]{windrum2007}
+Paul Windrum, Giorgio Fagiolo, and Alessio Moneta. 2007.
+\newblock Empirical Validation of Agent-Based Models: Alternatives
+and Prospects.
+\newblock \emph{Journal of Artificial Societies and Social Simulation}
+10, 2, Article 8.
+\newblock \url{https://jasss.soc.surrey.ac.uk/10/2/8.html}.
+
+\bibitem[X(2026)]{xdocs}
+X. 2026.
+\newblock Conversation ID.
+\newblock X API documentation.
+\newblock \url{https://docs.x.com/x-api/fundamentals/conversation-id}.
+
+\bibitem[Yang et~al.(2024)]{yang2024}
+Ziyi Yang, Zaibin Zhang, Zirui Zheng, Yuxian Jiang, Ziyue Gan, Zhiyu Wang,
+Zijian Ling, Jinsong Chen, Martz Ma, Bowen Dong, Prateek Gupta,
+Shuyue Hu, Zhenfei Yin, Guohao Li, Xu Jia, Lijun Wang, Bernard Ghanem,
+Huchuan Lu, Chaochao Lu, Wanli Ouyang, Yu Qiao, Philip Torr, and Jing Shao.
+2024.
+\newblock OASIS: Open Agent Social Interaction Simulations with One
+Million Agents.
+\newblock arXiv:2411.11581.
+\newblock \url{https://arxiv.org/abs/2411.11581}.
+
+\bibitem[Ye et~al.(2026)]{ye2026blockbench}
+Furong Ye, Frank Neumann, Thomas B\"ack, and Niki van Stein. 2026.
+\newblock Block-Bench: A Framework for Controllable and Transparent
+Discrete Optimization Benchmarking.
+\newblock In \emph{Proceedings of the Genetic and Evolutionary
+Computation Conference (GECCO '26)}. ACM, 68--77.
+\newblock \url{https://doi.org/10.1145/3795095.3805071}.
+
+\bibitem[Zubiaga et~al.(2016)]{zubiaga2016}
+Arkaitz Zubiaga, Elena Kochkina, Maria Liakata, Rob Procter, and
+Michal Lukasik. 2016.
+\newblock Stance Classification in Rumours as a Sequential Task
+Exploiting the Tree Structure of Social Media Conversations.
+\newblock In \emph{Proceedings of COLING 2016}.
+\newblock \url{https://aclanthology.org/C16-1230/}.
+
+\end{thebibliography}
+\end{document}

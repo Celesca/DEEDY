@@ -31,7 +31,7 @@ Native-Thai human evaluation was not done because no raters were available. The 
 | First version | The first 80 comments per campaign, then rescaled | An LLM ensemble | — |
 | This version | Every unique comment: 4,985, after removing 15 verbatim duplicates | `openai/gpt-6-luna-decisions`, via the OpenRouter Decisions API | Deterministic three-way choice with written criteria |
 
-- **Script.** `1_data-prep/apify/label_all_comments.py` produces the labels.
+- **Script.** `archive/1_data-prep/apify/label_all_comments.py` produces the labels.
 - **Agreement with the judge.** The judge's own labels of authentic comments agree with the reference at Cohen's κ = 0.726 (83.2%, n = 690), computed by `label_agreement.py`.
 - **Why not GLM-5.3-Flash.** It agreed with itself on only 12 of 25 comments in a pilot.
 
@@ -46,7 +46,7 @@ Native-Thai human evaluation was not done because no raters were available. The 
 | Instagram | — | Skipped (4 comments) |
 
 - **Unique comments recrawled.** 12,086.
-- **Code.** `1_data-prep/crawl4ai-comments-query/tiktok_comments.py`, `facebook_comments.py`, and `run_reply_crawl.py` do the crawling, and `MiroFish_App/experiments/reply_tree_check.py` compares the trees.
+- **Code.** `archive/1_data-prep/crawl4ai-comments-query/tiktok_comments.py`, `facebook_comments.py`, and `run_reply_crawl.py` do the crawling, and `MiroFish_App/experiments/reply_tree_check.py` compares the trees.
 - **Result.** Observed threads are flat. The largest thread holds 1–8% of a post's comments, and 10–38% of comments are replies. The simulator puts 11–42% of engaged agents into one cascade about eight levels deep. It over-concentrates diffusion, so the network results are now framed as sensitivity bounds.
 - **Ethics.** The paper adds a note: only public posts were collected, no author identities were stored, platform verification was not bypassed, and the collection may conflict with platform terms.
 
