@@ -85,6 +85,12 @@ freeze the router before evaluating it on later event discussions
 from X (Twitter) and Facebook. This tests whether the allocation
 rule transfers beyond the events that guided its selection.
 
+The practical use is to test a simulation design before adopting
+it. An analyst can run competing policies from the same starting
+posts, compare their generated discussions with the recorded
+event, and decide whether the change earns a measurable gain
+under the available inference budget (Section~\ref{sec:report}).
+
 The paper makes three contributions.
 
 \begin{enumerate}
@@ -417,17 +423,23 @@ reports score-triggered, window-deadline, and global quota-forced
 allocations so that the comparison with entropy shows how the
 controller actually used its budget.
 
-\subsection{From simulated actions to an evaluation report}
+\subsection{Using the report to compare policies}
 \label{sec:report}
 
-A zero-shot LLM summary of the observed comments can surface
-recurring reactions, questions, and disagreements. DEEDY's
-report answers a different question about the simulation. At the
-same inference budget, does changing which decisions receive an
-LLM call yield a discussion closer to the observed reply patterns?
-The router changes when the LLM acts in a simulated trajectory.
-The resulting messages can alter what later agents see and reply
-to. Observed day~2 serves as the scoring reference.
+Consider an analyst who wants to reproduce how an event discussion
+unfolded and can afford two LLM calls per run. The analyst can
+test spending both calls early or reserving one for each half
+of the simulation. Each policy generates a timestamped discussion
+with explicit reply links. The first call can change the feed and
+the reply targets available by the time of the second. The report
+shows which policy better reproduces the observed day-2 reactions,
+thread structure, reply timing, and message counts.
+
+A zero-shot summary works from a fixed transcript. In DEEDY,
+an analyst can generate and replay alternative discussions
+under controlled settings. The observed discussion supplies
+a common reference for comparing those alternatives and
+deciding whether to adopt a new policy at the same call budget.
 
 For event $e$ and shared rollout seed $z$, the report compares a
 router $\pi$ with a baseline $b$ under the same call budget $K$.
@@ -445,13 +457,16 @@ The linked decision ledger records call slots, routing scores,
 remaining quota, fallbacks, and generated reply parents. A
 reader can replay the simulated discussion and distinguish
 score-triggered calls from calls allocated under the quota or
-window deadline. For example, on the Doomsday revisit the
-two-call windowed router reduced system loss from $0.0951$ with
-entropy routing to $0.0860$, a gain of $0.0091$, below the
-$0.02$ meaningful-gain threshold
-(Section~\ref{sec:x-followup}). The report measures fidelity
-under interventions within the simulator. The quality of a
-summary of the observed comments is a separate evaluation target.
+window deadline. On the Doomsday revisit, entropy spent both
+calls in the first hour of each rollout. The windowed rank
+policy, with one call per half, lowered system loss from
+$0.0951$ to $0.0860$ at the same two-call budget. The gain
+of $0.0091$ fell below the $0.02$
+meaningful-gain threshold. The report therefore supports further
+testing of the windowed policy while leaving the default routing
+choice open (Section~\ref{sec:x-followup}). The measured gain
+applies to the simulated discussion and the observed patterns
+used to score it.
 
 \section{Experiments}
 
