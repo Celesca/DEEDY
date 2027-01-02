@@ -291,21 +291,31 @@ class ProtocolTests(unittest.TestCase):
             model = OpenRouter(ModelSettings(max_input_tokens=1024), env, opener)
             first = model.decide(event, slot, event.seeds, (), (), None, 280)
             second = model.decide(event, slot, event.seeds, (), (), None, 280)
+            optional = OpenRouter(ModelSettings(temperature=None, reasoning_effort="minimal",
+                                                system_suffix=" Use the supplied parent alias."),
+                                  env, opener)
+            optional.decide(event, slot, event.seeds, (), (), None, 280)
         self.assertIsNone(first.action)
         self.assertEqual(first.error, "invalid_action_json")
         self.assertEqual(first.usage.cost, 0.0001)
         self.assertEqual(second.error, "http_429")
         self.assertIsNone(second.usage.cost)
-        self.assertEqual(len(opener.requests), 2)
+        self.assertEqual(len(opener.requests), 3)
         request, timeout = opener.requests[0]
         payload = json.loads(request.data)
         self.assertEqual(request.get_header("Authorization"), "Bearer test-only-key")
         self.assertEqual(timeout, model.settings.timeout_seconds)
         self.assertEqual(payload["max_tokens"], model.settings.max_output_tokens)
+        self.assertEqual(payload["temperature"], 0)
+        self.assertNotIn("reasoning", payload)
         self.assertEqual(payload["provider"]["only"], ["openai"])
         self.assertFalse(payload["provider"]["allow_fallbacks"])
         size = sum(len(message["content"].encode("utf-8")) for message in payload["messages"])
         self.assertLessEqual(size + 128, model.settings.max_input_tokens)
+        optional_payload = json.loads(opener.requests[2][0].data)
+        self.assertNotIn("temperature", optional_payload)
+        self.assertEqual(optional_payload["reasoning"], {"effort": "minimal"})
+        self.assertTrue(optional_payload["messages"][0]["content"].endswith(" Use the supplied parent alias."))
 
 
 if __name__ == "__main__":

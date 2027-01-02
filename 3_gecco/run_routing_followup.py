@@ -140,7 +140,7 @@ class RolloutBuffer:
         return identifier
 
 
-def run_panel(arms, events, seeds, calibration, settings, metrics, store, llm):
+def run_panel(arms, events, seeds, calibration, settings, metrics, store, llm, *, workers=None):
     def trial(event, seed, name, kind, calls, genome):
         buffer = RolloutBuffer()
         outcome = rollout(event, calibration, settings, buffer, seed=seed, kind=kind, calls=calls,
@@ -150,10 +150,15 @@ def run_panel(arms, events, seeds, calibration, settings, metrics, store, llm):
     jobs = [(event, seed, name, kind, calls, genome)
             for event, seed in product(events, seeds) for name, (kind, calls, genome) in arms.items()]
     rows = {name: [] for name in arms}
-    with ThreadPoolExecutor(max_workers=llm.batch_size * 3) as pool:
+    drain_requests = None
+    if workers is None:
+        workers = llm.batch_size * 3
+        drain_requests = llm.drain_requests
+    with ThreadPoolExecutor(max_workers=workers) as pool:
         futures = [pool.submit(trial, *job) for job in jobs]
-        while not all(future.done() for future in futures):
-            llm.drain_requests()
+        if drain_requests is not None:
+            while not all(future.done() for future in futures):
+                drain_requests()
         for (event, seed, name, *_), future in zip(jobs, futures):
             buffer, rollout_result = future.result()
             identifier = buffer.commit(store)

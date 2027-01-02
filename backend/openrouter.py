@@ -33,6 +33,9 @@ class ModelSettings:
     prompt_price_per_million: float = 0.40
     completion_price_per_million: float = 1.60
     timeout_seconds: float = 25.0
+    temperature: float | None = 0.0
+    reasoning_effort: str | None = None
+    system_suffix: str = ""
 
     def __post_init__(self):
         if not self.model or not self.provider or self.max_input_tokens < 1024 or self.max_output_tokens < 1:
@@ -42,6 +45,8 @@ class ModelSettings:
                 raise ValueError("prices must be finite and nonnegative")
         if not math.isfinite(self.timeout_seconds) or self.timeout_seconds <= 0:
             raise ValueError("timeout must be finite and positive")
+        if self.temperature is not None and not 0 <= self.temperature <= 2:
+            raise ValueError("temperature must be between zero and two")
 
     @property
     def estimate_per_call(self):
@@ -165,9 +170,10 @@ class OpenRouter:
     def decide(self, event, slot, seeds, recent, directed, conditioning, max_text):
         messages, aliases = build_prompt(self.settings, event, slot, seeds, recent, directed,
                                          conditioning, max_text)
+        messages[0]["content"] += self.settings.system_suffix
         payload = {
             "model": self.settings.model, "messages": messages,
-            "temperature": 0, "max_tokens": self.settings.max_output_tokens,
+            "max_tokens": self.settings.max_output_tokens,
             "provider": {
                 "only": [self.settings.provider], "allow_fallbacks": False,
                 "require_parameters": True,
@@ -177,6 +183,10 @@ class OpenRouter:
                 },
             },
         }
+        if self.settings.temperature is not None:
+            payload["temperature"] = self.settings.temperature
+        if self.settings.reasoning_effort is not None:
+            payload["reasoning"] = {"effort": self.settings.reasoning_effort}
         request = Request(ENDPOINT, data=encode(payload).encode("utf-8"), method="POST",
                           headers={"Authorization": f"Bearer {self._key}",
                                    "Content-Type": "application/json"})
